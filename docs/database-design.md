@@ -1,19 +1,20 @@
-# AssetLoop — Database Schema & Security Design (Task 04A)
+# AssetLoop — Database Schema & Security Design
 
 > **Status:** Proposed design for review (`docs/database-design.md`). No SQL migrations, database tables, or backend queries have been applied yet.  
 > **Target Engine:** PostgreSQL 17 (Supabase)  
+> **Total Tables:** 16 normalized tables in `public` (referencing `auth.users`)  
 > **Related Docs:** [Product Scope](product-scope.md) · [Architecture](architecture.md)
 
 ---
 
 ## 1. Design Principles & Non-Negotiable Invariants
 
-1. **Identity Source (`auth.users`):** Every user identity references Supabase `auth.users(id)`. Custom `profiles` and `organization_members` records never replace Supabase Auth as the source of authentication.
-2. **Organization Isolation:** Business records (`assets`, `asset_listings`, `requests`, `bookings`, `availability_blocks`, `requirements`, `notifications`, `asset_events`) belong to an organization (`organizations.id`), never solely to an individual personal account.
-3. **Never Trust Client-Supplied Organization IDs:** All authorization resolves the caller via `auth.uid()` (or a server-verified Supabase JWT via `SUPABASE_JWKS_URL`) and checks active membership in `organization_members`. Composite foreign keys prevent cross-organization mismatch between child and parent records.
-4. **Strict Public vs. Private Data Boundary:** Marketplace browsing exposes only active, marketplace-visible offer metadata (`asset_listings` + non-sensitive organization summary). Internal inventory (`assets.serial_or_tag`, `assets.address_line`), draft/paused listings, operational blocks, requests, bookings, and private documents stay invisible to unauthenticated users and unrelated organizations.
-5. **Atomic Rental Availability & Concurrency Safety:** Frontend availability checks are advisory only. Final rental approval must execute inside an atomic PostgreSQL transaction locking the parent `assets` row (`FOR UPDATE`), calculating peak concurrent usage across `[start_date, end_date)`, and inserting `bookings` + `availability_blocks` together so concurrent approvals can never oversell stock.
-6. **Least-Privilege Security Functions:** Prefer `SECURITY INVOKER` + Row Level Security (RLS) and authenticated **Vercel server functions** (using `SUPABASE_SECRET_KEY` server-side only) over `SECURITY DEFINER` database functions. Never grant unrestricted public read/write access.
+1. **Identity Source (`auth.users`):** Every user identity references Supabase `auth.users(id)`. `profiles` and `organization_members` extend Supabase Auth; they never replace it.
+2. **Organization Isolation:** Business records (`assets`, `asset_media`, `asset_listings`, `inventory_movements`, `requirements`, `requests`, `bookings`, `availability_blocks`, `asset_events`, `notifications`) belong to an organization (`organizations.id`), never solely to an individual user.
+3. **Never Trust Client-Supplied Organization IDs:** Every browser RLS check and Vercel server endpoint derives the acting user from `auth.uid()` (or JWT verification via `SUPABASE_JWKS_URL`) and verifies an active membership row in `organization_members`. Composite foreign keys bind child records to parent organization ownership.
+4. **Database-Enforced vs. Application-Level Checks:** Structural invariants (types, `CHECK` constraints, unique keys, composite foreign keys, atomic reservation locks, state transition triggers, and last-owner protection) live in PostgreSQL. Request orchestration, JWT/role checks before cross-org side effects, SmartMatch evaluation, and signed storage URL issuance live in Vercel server functions. Frontend checks are advisory UX only.
+5. **Single Consistent Inventory Accounting Model:** `assets.total_quantity` represents current physical inventory. Active listings across `RENT`, `SELL`, and `REUSE` allocate slices of `total_quantity`, preventing overlapping over-allocation, oversold rentals, or conflicting permanent disposals.
+6. **Least-Privilege SQL Privileges + RLS:** SQL `GRANT`/`REVOKE` privileges and Row Level Security (RLS) are enforced independently. Browser roles (`anon`, `authenticated`) have no unrestricted table access, and `SECURITY DEFINER` is avoided except for narrowly hardened bootstrap/helper cases.
 
 ---
 
@@ -31,13 +32,15 @@ auth.users (Supabase Auth)
         v                                                v                           v
      assets ── 1:N ──> asset_media                 requirements                notifications
         │                                                │
-        ├── 1:N ──> asset_listings                       └── 1:N ──> requirement_items
+        ├── 1:N ──> inventory_movements                  └── 1:N ──> requirement_items
+        │                ▲                                               │
+        ├── 1:N ──> asset_listings                                       │
         │               │                                                │
-        │               ├── 1:N ──> requests <── 0..1 ───────────────────┘
-        │               │              │
-        │               │              └── 1 : 0..1 ──> bookings
-        │               │                                  │
-        │               └── 1:N ──> smartmatch_results     │
+        │               ├── 1:N ──> smartmatch_results <── N:1 ──────────┤
+        │               │                                                │
+        │               └── 1:N ──> requests <── 0..1 ───────────────────┘
+        │                              │
+        │                              └── 1 : 0..1 ──> bookings (RENT only)
         │                                                  │
         └── 1:N ──> availability_blocks <── 0..1 ──────────┘
         │
@@ -46,20 +49,23 @@ auth.users (Supabase Auth)
 
 ### Relationship & Cardinality Summary
 
-| Relationship | Cardinality | Delete / Integrity Behavior |
+| Relationship | Cardinality | Integrity & Delete Behavior |
 | --- | --- | --- |
-| `auth.users` → `profiles` | `1 : 0..1` | `ON DELETE CASCADE` |
-| `organizations` ↔ `auth.users` via `organization_members` | `M : N` | Unique `(organization_id, user_id)` |
-| `organizations` → `assets` | `1 : N` | `ON DELETE RESTRICT` while inventory exists |
+| `auth.users` → `profiles` | `1 : 0..1` | `ON DELETE CASCADE`; auto-created on signup trigger + server upsert fallback |
+| `organizations` ↔ `auth.users` via `organization_members` | `M : N` | `UNIQUE (organization_id, user_id)`; transactional last-owner guard |
+| `organizations` → `assets` | `1 : N` | `ON DELETE RESTRICT` while inventory records exist |
 | `asset_categories` → `assets` / `asset_listings` / `requirement_items` | `1 : N` | Canonical category slug FK (`ON DELETE RESTRICT`) |
-| `assets` → `asset_media` | `1 : N` | `ON DELETE CASCADE` (metadata; Storage cleanup via server/job) |
-| `assets` → `asset_listings` | `1 : N` | Composite FK `(asset_id, organization_id)` enforces same org |
+| `assets` → `asset_media` | `1 : N` | Composite FK `(asset_id, organization_id)` (`ON DELETE CASCADE`) |
+| `assets` → `inventory_movements` | `1 : N` | Immutable quantity ledger (`ON DELETE RESTRICT`) |
+| `assets` → `asset_listings` | `1 : N` | Composite FK `(asset_id, organization_id)`; active sum `<= total_quantity` |
 | `organizations` → `requirements` | `1 : N` | `ON DELETE CASCADE` (`requester_org_id`) |
 | `requirements` → `requirement_items` | `1 : N` | `ON DELETE CASCADE` |
-| `asset_listings` → `requests` | `1 : N` | `ON DELETE RESTRICT` + composite FK `(listing_id, asset_id, owner_org_id)` |
-| `requests` → `bookings` | `1 : 0..1` | `UNIQUE (request_id)` ensures one booking per approved request |
-| `bookings` → `availability_blocks` | `1 : 0..1` | `UNIQUE (booking_id)` ties confirmed reservation to date span |
-| `assets` → `availability_blocks` | `1 : N` | Covers both confirmed bookings and maintenance/internal holds |
+| `requirement_items` ↔ `asset_listings` via `smartmatch_results` | `M : N` | `UNIQUE (requirement_item_id, listing_id)` |
+| `asset_listings` → `requests` | `1 : N` | Composite FK `(listing_id, asset_id, owner_org_id, request_path)` |
+| `requirement_items` → `requests` | `1 : N` | `ON DELETE SET NULL`; supports multi-supplier partial fulfillment |
+| `requests` → `bookings` | `1 : 0..1` | `UNIQUE (request_id)` + composite FK locking path, orgs, qty, dates |
+| `bookings` → `availability_blocks` | `1 : 0..1` | `UNIQUE (booking_id)` + composite FK locking asset, org, qty, dates |
+| `assets` → `availability_blocks` | `1 : N` | Confirmed bookings plus `maintenance` / `internal_hold` blocks |
 | `assets` → `asset_events` | `1 : N` | Append-only operational audit trail |
 | `organizations` → `notifications` | `1 : N` | Org-scoped (optionally targeted to `recipient_user_id`) |
 
@@ -67,44 +73,49 @@ auth.users (Supabase Auth)
 
 ## 3. Organization Membership & Role Model
 
-Every member row in `organization_members` carries a single role (`owner`, `admin`, `manager`, `member`, `viewer`) and status (`invited`, `active`, `suspended`). Only `status = 'active'` rows confer permissions in RLS policies.
+Every `organization_members` row assigns one role (`owner`, `admin`, `manager`, `member`, `viewer`) and status (`invited`, `active`, `suspended`). Only `status = 'active'` grants permissions.
 
-| Role | Org & Member Admin | Asset & Listing CRUD | Approve/Decline Requests & Bookings | Submit Requirements & Requests | Read Analytics & Reports |
+| Role | Org & Member Admin | Asset & Listing CRUD | Approve/Decline Requests, Bookings & Transfers | Submit Requirements & Requests | Read Org Analytics |
 | --- | --- | --- | --- | --- | --- |
-| `owner` | Full (including billing/delete) | Full | Full | Full | Full |
-| `admin` | Invite/manage non-owners | Full | Full | Full | Full |
-| `manager` | None | Create / edit / pause | Approve / decline / handover / return | Full | Full |
-| `member` | None | Create / edit draft assets | None (submit only) | Create requirements & requests | Standard org view |
+| `owner` | Full (cannot leave org without another active `owner`) | Full | Full | Full | Full |
+| `admin` | Manage non-`owner` members | Full | Full | Full | Full |
+| `manager` | None | Create / edit / pause / publish | Approve / decline / handover / return / complete | Full | Full |
+| `member` | None | Create / edit draft assets | None (submit/cancel own pending requests only) | Create requirements & requests | Standard org view |
 | `viewer` | None | Read-only | Read-only | Read-only | Read-only |
+
+### Transactional Last-Owner Protection
+An organization must never be left without at least one active `owner`.
+- **Database Enforcement:** A `BEFORE UPDATE OR DELETE` trigger on `public.organization_members` first acquires `SELECT id FROM public.organizations WHERE id = OLD.organization_id FOR UPDATE` so concurrent role changes or removals serialize. If `OLD.role = 'owner' AND OLD.status = 'active'` and the operation changes `role` away from `'owner'`, changes `status` away from `'active'`, or deletes the row, the trigger checks `EXISTS (SELECT 1 FROM public.organization_members WHERE organization_id = OLD.organization_id AND role = 'owner' AND status = 'active' AND id <> OLD.id)`. If false, it raises `LAST_ACTIVE_OWNER_REQUIRED`.
+- **Profile & Bootstrap Lifecycle:** An `AFTER INSERT ON auth.users` trigger (`handle_new_user`, narrowly scoped `SECURITY DEFINER` with `SET search_path = ''`) inserts a `public.profiles` row idempotently (`ON CONFLICT (id) DO NOTHING`). Organization creation runs through `POST /api/organizations`, which also upserts `profiles` if needed and creates `organizations` + the initial active `owner` membership row in one transaction.
 
 ---
 
-## 4. Normalized PostgreSQL Schema Specification
+## 4. Normalized PostgreSQL Schema Specification (16 Tables)
 
-Required PostgreSQL extensions (supported in PostgreSQL 17):
+Required PostgreSQL 17 extensions:
 - `pgcrypto` (or built-in `gen_random_uuid()`)
-- `btree_gist` (for composite GiST indexing `(asset_id, date_span)` on `availability_blocks`)
+- `btree_gist` (for composite GiST index `(asset_id, date_span)` on `availability_blocks`)
 
 ### 4.1 `organizations`
-Stores B2B organization workspaces. Private fields (such as `contact_email`) are accessible only to active members; public marketplace views project only `id`, `name`, `city`, `region`, `country_code`, and `verification_status`.
+Stores B2B organization workspaces. Private fields (`contact_email`) are readable only by active members.
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
 | `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | |
-| `name` | `text` | `NOT NULL CHECK (char_length(btrim(name)) BETWEEN 2 AND 140)` | Display name |
-| `slug` | `text` | `NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$')` | URL-safe slug |
+| `name` | `text` | `NOT NULL CHECK (char_length(btrim(name)) BETWEEN 2 AND 140)` | Synced to `asset_listings.owner_display_name` |
+| `slug` | `text` | `NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$')` | |
 | `organization_type` | `text` | `NOT NULL CHECK (organization_type IN ('business', 'startup', 'institution', 'event_organizer', 'coworking'))` | |
-| `city` | `text` | | Primary operating city |
-| `region` | `text` | | State/province |
-| `country_code` | `char(2)` | `NOT NULL DEFAULT 'US' CHECK (country_code ~ '^[A-Z]{2}$')` | ISO 3166-1 alpha-2 |
-| `contact_email` | `text` | | **Private** to org & counterparties |
-| `verification_status` | `text` | `NOT NULL DEFAULT 'unverified' CHECK (verification_status IN ('unverified', 'pending', 'verified'))` | Never auto-set `'verified'` |
-| `created_by` | `uuid` | `NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` | Creator user |
+| `city` | `text` | `NOT NULL` | Primary operating city |
+| `region` | `text` | | State / province |
+| `country_code` | `char(2)` | `NOT NULL CHECK (country_code ~ '^[A-Z]{2}$')` | Explicit ISO 3166-1 alpha-2 (no default) |
+| `contact_email` | `text` | | **Private** to org & verified API counterparties |
+| `verification_status` | `text` | `NOT NULL DEFAULT 'unverified' CHECK (verification_status IN ('unverified', 'pending', 'verified'))` | Never auto-verified |
+| `created_by` | `uuid` | `NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` | |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
-| `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | Managed by trigger |
+| `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 
 ### 4.2 `profiles`
-1:1 profile linked to `auth.users`.
+1:1 user profile extending `auth.users`.
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
@@ -112,7 +123,7 @@ Stores B2B organization workspaces. Private fields (such as `contact_email`) are
 | `full_name` | `text` | `NOT NULL CHECK (char_length(btrim(full_name)) BETWEEN 1 AND 120)` | |
 | `job_title` | `text` | | |
 | `phone` | `text` | | **Private** |
-| `default_organization_id` | `uuid` | `REFERENCES public.organizations(id) ON DELETE SET NULL` | Must also belong to user in app flow |
+| `default_organization_id` | `uuid` | `REFERENCES public.organizations(id) ON DELETE SET NULL` | Must reference an org where user is active |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 | `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 
@@ -127,49 +138,49 @@ Authoritative membership and role table.
 | `role` | `text` | `NOT NULL CHECK (role IN ('owner', 'admin', 'manager', 'member', 'viewer'))` | |
 | `status` | `text` | `NOT NULL DEFAULT 'active' CHECK (status IN ('invited', 'active', 'suspended'))` | Only `'active'` grants access |
 | `invited_by` | `uuid` | `REFERENCES auth.users(id) ON DELETE SET NULL` | |
-| `joined_at` | `timestamptz` | | Set when invitation accepted |
+| `joined_at` | `timestamptz` | | Set when membership becomes `'active'` |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 | `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 | **Table Constraint** | | `UNIQUE (organization_id, user_id)` | One role per user per org |
 
 ### 4.4 `asset_categories`
-Canonical reference taxonomy for inventory and deterministic SmartMatch filtering.
+Canonical reference taxonomy used by `assets`, `asset_listings`, and deterministic SmartMatch.
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
-| `slug` | `text` | `PRIMARY KEY CHECK (slug ~ '^[a-z0-9_]+$')` | e.g., `laptops`, `projectors`, `seating` |
-| `display_name` | `text` | `NOT NULL UNIQUE` | Human-readable label |
-| `parent_slug` | `text` | `REFERENCES public.asset_categories(slug) ON DELETE RESTRICT` | Optional hierarchy |
+| `slug` | `text` | `PRIMARY KEY CHECK (slug ~ '^[a-z0-9_]+$')` | e.g., `laptops`, `projectors`, `chairs` |
+| `display_name` | `text` | `NOT NULL UNIQUE` | |
+| `parent_slug` | `text` | `REFERENCES public.asset_categories(slug) ON DELETE RESTRICT` | |
 | `sort_order` | `integer` | `NOT NULL DEFAULT 0` | |
 
 ### 4.5 `assets`
-Private internal inventory registry owned by an organization. Strictly restricted to members of `organization_id` so internal tags, exact warehouse street addresses, and retired/maintenance units never leak publicly.
+Private internal inventory registry owned by an organization. Strictly restricted to active members of `organization_id`.
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
 | `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | |
-| `organization_id` | `uuid` | `NOT NULL REFERENCES public.organizations(id) ON DELETE RESTRICT` | Owner org |
-| `sku` | `text` | `NOT NULL CHECK (char_length(btrim(sku)) BETWEEN 1 AND 64)` | Org-internal SKU |
+| `organization_id` | `uuid` | `NOT NULL REFERENCES public.organizations(id) ON DELETE RESTRICT` | |
+| `sku` | `text` | `NOT NULL CHECK (char_length(btrim(sku)) BETWEEN 1 AND 64)` | |
 | `name` | `text` | `NOT NULL CHECK (char_length(btrim(name)) BETWEEN 2 AND 160)` | |
-| `category_slug` | `text` | `NOT NULL REFERENCES public.asset_categories(slug) ON DELETE RESTRICT` | |
+| `category_slug` | `text` | `NOT NULL REFERENCES public.asset_categories(slug) ON DELETE RESTRICT` | Synced to `asset_listings` |
 | `description` | `text` | | |
-| `specifications` | `jsonb` | `NOT NULL DEFAULT '{}'::jsonb` | Structured specs (`ram_gb`, `lumens`, etc.) |
-| `condition_grade` | `text` | `NOT NULL CHECK (condition_grade IN ('new', 'like_new', 'good', 'fair', 'needs_service'))` | |
-| `total_quantity` | `integer` | `NOT NULL CHECK (total_quantity >= 1)` | Total physical stock owned |
+| `specifications` | `jsonb` | `NOT NULL DEFAULT '{}'::jsonb` | Synced to `asset_listings` |
+| `condition_grade` | `text` | `NOT NULL CHECK (condition_grade IN ('new', 'like_new', 'good', 'fair', 'needs_service'))` | Synced to `asset_listings` |
+| `total_quantity` | `integer` | `NOT NULL CHECK (total_quantity >= 0)` | `0` allowed after full sale/transfer |
 | `operational_status` | `text` | `NOT NULL DEFAULT 'active' CHECK (operational_status IN ('active', 'maintenance', 'retired'))` | |
-| `location_city` | `text` | `NOT NULL` | |
-| `location_region` | `text` | | |
-| `location_country` | `char(2)` | `NOT NULL DEFAULT 'US'` | |
+| `location_city` | `text` | `NOT NULL` | Synced to `asset_listings.public_city` |
+| `location_region` | `text` | | Synced to `asset_listings.public_region` |
+| `location_country` | `char(2)` | `NOT NULL CHECK (location_country ~ '^[A-Z]{2}$')` | Explicit ISO 3166-1 alpha-2 (no default) |
 | `address_line` | `text` | | **Private** street/dock address |
-| `serial_or_tag` | `text` | | **Private** asset tag/serial |
+| `serial_or_tag` | `text` | | **Private** internal tag/serial |
 | `created_by` | `uuid` | `NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` | |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 | `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
-| **Table Constraints** | | `UNIQUE (organization_id, sku)` | Unique SKU per org |
+| **Table Constraints** | | `UNIQUE (organization_id, sku)` | |
 | | | `UNIQUE (id, organization_id)` | Target for composite FKs |
 
 ### 4.6 `asset_media`
-Metadata referencing objects stored in a **private-by-default** Supabase Storage bucket (`asset-media`).
+Metadata for objects stored in the private Supabase Storage bucket (`asset-media`).
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
@@ -179,58 +190,89 @@ Metadata referencing objects stored in a **private-by-default** Supabase Storage
 | `storage_bucket` | `text` | `NOT NULL DEFAULT 'asset-media'` | Private bucket |
 | `storage_path` | `text` | `NOT NULL UNIQUE` | `<organization_id>/<asset_id>/<uuid>.<ext>` |
 | `media_kind` | `text` | `NOT NULL CHECK (media_kind IN ('photo', 'inspection_report', 'manual'))` | |
-| `is_listing_cover` | `boolean` | `NOT NULL DEFAULT false` | Cover photo flag |
+| `is_listing_cover` | `boolean` | `NOT NULL DEFAULT false` | |
 | `uploaded_by` | `uuid` | `NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` | |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
-| **Table Constraint** | | `FOREIGN KEY (asset_id, organization_id) REFERENCES public.assets(id, organization_id) ON DELETE CASCADE` | Prevents cross-org attachment |
+| **Table Constraint** | | `FOREIGN KEY (asset_id, organization_id) REFERENCES public.assets(id, organization_id) ON DELETE CASCADE` | |
 
 ### 4.7 `asset_listings`
-Publicly discoverable (when `visibility = 'marketplace'` and `status = 'active'`) or organization-internal (`visibility = 'organization'`) offers across `RENT`, `SELL`, and `REUSE`. Stores curated public-safe display columns (`category_slug`, `condition_grade`, `public_city`, `public_region`, `owner_display_name`, `specifications`) so marketplace search never requires direct `SELECT` access on private `assets` or `organizations` rows.
+Discoverable (`visibility = 'marketplace' AND status = 'active'`) or internal (`visibility = 'organization'`) offers across `RENT`, `SELL`, and `REUSE`.
+
+| Column | Type | Constraints / Default | Notes |
+| --- | --- | --- | --- |
+| `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | |
+| `asset_id` | `uuid` | `NOT NULL` | |
+| `organization_id` | `uuid` | `NOT NULL` | |
+| `listing_path` | `text` | `NOT NULL CHECK (listing_path IN ('RENT', 'SELL', 'REUSE'))` | Immutable once requests exist |
+| `title` | `text` | `NOT NULL CHECK (char_length(btrim(title)) BETWEEN 2 AND 180)` | |
+| `summary` | `text` | | |
+| `category_slug` | `text` | `NOT NULL REFERENCES public.asset_categories(slug) ON DELETE RESTRICT` | Mirror of `assets.category_slug` |
+| `condition_grade` | `text` | `NOT NULL CHECK (condition_grade IN ('new', 'like_new', 'good', 'fair'))` | Mirror of `assets.condition_grade` |
+| `specifications` | `jsonb` | `NOT NULL DEFAULT '{}'::jsonb` | Mirror of `assets.specifications` |
+| `owner_display_name` | `text` | `NOT NULL` | Mirror of `organizations.name` |
+| `public_city` | `text` | `NOT NULL` | Mirror of `assets.location_city` |
+| `public_region` | `text` | | Mirror of `assets.location_region` |
+| `public_country` | `char(2)` | `NOT NULL CHECK (public_country ~ '^[A-Z]{2}$')` | Mirror of `assets.location_country` (no default) |
+| `visibility` | `text` | `NOT NULL DEFAULT 'organization' CHECK (visibility IN ('organization', 'marketplace'))` | |
+| `status` | `text` | `NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'paused', 'closed'))` | |
+| `quantity_offered` | `integer` | `NOT NULL CHECK (quantity_offered >= 0)` | `0` allowed only when `status = 'closed'` |
+| `min_order_quantity` | `integer` | `NOT NULL DEFAULT 1 CHECK (min_order_quantity >= 1)` | |
+| `rate_amount` | `numeric(12, 2)` | `CHECK (rate_amount IS NULL OR rate_amount >= 0)` | |
+| `rate_unit` | `text` | `NOT NULL CHECK (rate_unit IN ('day', 'week', 'month', 'unit_sale', 'lot_sale', 'free_transfer', 'cost_recovery'))` | |
+| `currency` | `char(3)` | `NOT NULL CHECK (currency ~ '^[A-Z]{3}$')` | Explicit ISO 4217 code (no default) |
+| `min_rental_days` | `integer` | `CHECK (min_rental_days IS NULL OR min_rental_days >= 1)` | |
+| `max_rental_days` | `integer` | `CHECK (max_rental_days IS NULL OR max_rental_days >= 1)` | |
+| `delivery_mode` | `text` | `NOT NULL DEFAULT 'pickup_only' CHECK (delivery_mode IN ('pickup_only', 'delivery_available', 'both'))` | |
+| `service_area` | `text` | | |
+| `terms_notes` | `text` | | |
+| `available_from` | `date` | | Inclusive first available calendar day |
+| `available_until` | `date` | | **Inclusive** last available calendar day |
+| `published_at` | `timestamptz` | | |
+| `created_by` | `uuid` | `NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` | |
+| `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
+| `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
+| **Table Constraints** | | `FOREIGN KEY (asset_id, organization_id) REFERENCES public.assets(id, organization_id) ON DELETE CASCADE` | Prevents org mismatch |
+| | | `UNIQUE (id, asset_id, organization_id, listing_path)` | Target for `requests` |
+| | | `CHECK ((status = 'closed' AND quantity_offered >= 0) OR (status <> 'closed' AND quantity_offered >= 1))` | Non-closed offers `>= 1` |
+| | | `CHECK (status = 'closed' OR min_order_quantity <= quantity_offered)` | |
+| | | `CHECK (available_until IS NULL OR available_from IS NULL OR available_until >= available_from)` | |
+| | | `CHECK (max_rental_days IS NULL OR min_rental_days IS NULL OR max_rental_days >= min_rental_days)` | |
+| | | `CHECK ((listing_path = 'RENT' AND rate_amount IS NOT NULL AND rate_unit IN ('day', 'week', 'month')) OR (listing_path = 'SELL' AND rate_amount IS NOT NULL AND rate_unit IN ('unit_sale', 'lot_sale')) OR (listing_path = 'REUSE' AND rate_unit IN ('free_transfer', 'cost_recovery')))` | Path-specific rate/unit rules |
+
+#### Denormalized Listing Field Consistency Rules
+Because marketplace browsers cannot read private `organizations` or `assets` tables directly, `asset_listings` caches safe public display attributes (`owner_display_name`, `category_slug`, `condition_grade`, `specifications`, `public_city`, `public_region`, `public_country`). Consistency is enforced by PostgreSQL triggers (not left to application discipline alone):
+1. **`BEFORE INSERT OR UPDATE` on `asset_listings`:** Automatically populates `owner_display_name` from `organizations.name` and copies `category_slug`, `condition_grade`, `specifications`, `public_city`, `public_region`, `public_country` from `assets`. Rejects setting `status = 'active'` if `assets.operational_status <> 'active'` or `assets.condition_grade = 'needs_service'`.
+2. **`AFTER UPDATE OF name` on `organizations`:** Propagates the new organization name to `asset_listings.owner_display_name` for all rows matching `organization_id = NEW.id`.
+3. **`AFTER UPDATE` on `assets`:** Whenever `category_slug`, `condition_grade`, `specifications`, `location_city`, `location_region`, `location_country`, or `operational_status` changes, propagates mirrored fields to `asset_listings`, and automatically transitions `status = 'active'` listings to `status = 'paused'` if `operational_status <> 'active'` or `condition_grade = 'needs_service'`.
+4. **`listing_path` Immutability:** A `BEFORE UPDATE` trigger on `asset_listings` rejects changing `listing_path` or `asset_id` once any `requests` row references the listing.
+
+#### `available_until` Date Semantics
+Both `available_from` and `available_until` represent **inclusive calendar dates**. Rental reservations and blocks use **half-open** date spans `[start_date, end_date)` (`start_date` inclusive, `end_date` exclusive). Therefore, a rental spanning `[start_date, end_date)` fits within a listing's availability window if and only if:
+- `available_from IS NULL OR start_date >= available_from`
+- `available_until IS NULL OR (end_date - 1) <= available_until` (equivalently `end_date <= available_until + 1`).
+
+### 4.8 `inventory_movements`
+Immutable inventory ledger recording initial stock, manual stock adjustments, and completed `SELL`/`REUSE` disposals. Justified separately from `asset_events` because it enforces integer delta constraints (`quantity_delta <> 0`, `balance_after >= 0`) and ties every physical stock reduction to its originating `request_id` / `listing_id` inside the same `FOR UPDATE` transaction that mutates `assets.total_quantity`.
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
 | `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | |
 | `asset_id` | `uuid` | `NOT NULL` | |
 | `organization_id` | `uuid` | `NOT NULL` | Owner org |
-| `listing_path` | `text` | `NOT NULL CHECK (listing_path IN ('RENT', 'SELL', 'REUSE'))` | Utilization path |
-| `title` | `text` | `NOT NULL CHECK (char_length(btrim(title)) BETWEEN 2 AND 180)` | |
-| `summary` | `text` | | Public listing summary |
-| `category_slug` | `text` | `NOT NULL REFERENCES public.asset_categories(slug) ON DELETE RESTRICT` | Indexed search key |
-| `condition_grade` | `text` | `NOT NULL CHECK (condition_grade IN ('new', 'like_new', 'good', 'fair'))` | `needs_service` cannot be actively listed |
-| `specifications` | `jsonb` | `NOT NULL DEFAULT '{}'::jsonb` | Marketplace-safe specs |
-| `owner_display_name` | `text` | `NOT NULL` | Denormalized public org name (synced on org rename) |
-| `public_city` | `text` | `NOT NULL` | City only (no street address) |
-| `public_region` | `text` | | State/region |
-| `public_country` | `char(2)` | `NOT NULL DEFAULT 'US'` | |
-| `visibility` | `text` | `NOT NULL DEFAULT 'organization' CHECK (visibility IN ('organization', 'marketplace'))` | Public discovery gate |
-| `status` | `text` | `NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'paused', 'closed'))` | |
-| `quantity_offered` | `integer` | `NOT NULL CHECK (quantity_offered >= 1)` | Must be `<= assets.total_quantity` (enforced by trigger/RPC) |
-| `min_order_quantity` | `integer` | `NOT NULL DEFAULT 1 CHECK (min_order_quantity >= 1)` | |
-| `rate_amount` | `numeric(12, 2)` | `CHECK (rate_amount IS NULL OR rate_amount >= 0)` | |
-| `rate_unit` | `text` | `NOT NULL CHECK (rate_unit IN ('hour', 'day', 'week', 'month', 'unit_sale', 'lot_sale', 'free_transfer', 'cost_recovery'))` | |
-| `currency` | `char(3)` | `NOT NULL DEFAULT 'USD'` | |
-| `min_rental_days` | `integer` | `CHECK (min_rental_days IS NULL OR min_rental_days >= 1)` | |
-| `max_rental_days` | `integer` | `CHECK (max_rental_days IS NULL OR max_rental_days >= 1)` | |
-| `delivery_mode` | `text` | `NOT NULL DEFAULT 'pickup_only' CHECK (delivery_mode IN ('pickup_only', 'delivery_available', 'both'))` | |
-| `service_area` | `text` | | Delivery/pickup zone |
-| `terms_notes` | `text` | | Permitted use / handover rules |
-| `available_from` | `date` | | Optional listing window start |
-| `available_until` | `date` | | Optional listing window end (inclusive display / `[)` bound) |
-| `published_at` | `timestamptz` | | |
-| `created_by` | `uuid` | `NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` | |
+| `listing_id` | `uuid` | `REFERENCES public.asset_listings(id) ON DELETE SET NULL` | |
+| `request_id` | `uuid` | `REFERENCES public.requests(id) ON DELETE RESTRICT` | Non-null for `sale_completed` / `reuse_transferred` |
+| `movement_type` | `text` | `NOT NULL CHECK (movement_type IN ('initial_stock', 'stock_increase', 'stock_decrease', 'sale_completed', 'reuse_transferred'))` | |
+| `quantity_delta` | `integer` | `NOT NULL CHECK (quantity_delta <> 0)` | Negative for reductions, positive for additions |
+| `balance_after` | `integer` | `NOT NULL CHECK (balance_after >= 0)` | Must match resulting `assets.total_quantity` |
+| `notes` | `text` | | |
+| `actor_user_id` | `uuid` | `NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` | |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
-| `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
-| **Table Constraints** | | `FOREIGN KEY (asset_id, organization_id) REFERENCES public.assets(id, organization_id) ON DELETE CASCADE` | Prevents org spoofing |
-| | | `UNIQUE (id, asset_id, organization_id)` | Target for `requests`/`bookings` |
-| | | `CHECK (min_order_quantity <= quantity_offered)` | |
-| | | `CHECK (available_until IS NULL OR available_from IS NULL OR available_until >= available_from)` | |
-| | | `CHECK (max_rental_days IS NULL OR min_rental_days IS NULL OR max_rental_days >= min_rental_days)` | |
-| | | `CHECK ((listing_path = 'RENT' AND rate_amount IS NOT NULL AND rate_unit IN ('hour', 'day', 'week', 'month')) OR (listing_path = 'SELL' AND rate_amount IS NOT NULL AND rate_unit IN ('unit_sale', 'lot_sale')) OR (listing_path = 'REUSE' AND rate_unit IN ('free_transfer', 'cost_recovery')))` | Path-specific rate validation |
+| **Table Constraints** | | `FOREIGN KEY (asset_id, organization_id) REFERENCES public.assets(id, organization_id) ON DELETE RESTRICT` | |
+| | | `UNIQUE (request_id, movement_type)` | Prevents duplicate ledger deduction per request |
+| | | `CHECK ((movement_type IN ('sale_completed', 'reuse_transferred') AND quantity_delta < 0 AND request_id IS NOT NULL) OR (movement_type NOT IN ('sale_completed', 'reuse_transferred')))` | |
 
-### 4.8 `requirements` & `requirement_items`
-Structured, multi-line requirements for startups, businesses, and event organizers (e.g., 40 laptops + 5 projectors + 40 chairs for a 2-day event).
-
-#### `requirements`
+### 4.9 `requirements`
+Structured requirements submitted by businesses, startups, or event organizers.
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
@@ -239,36 +281,38 @@ Structured, multi-line requirements for startups, businesses, and event organize
 | `created_by` | `uuid` | `NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` | |
 | `title` | `text` | `NOT NULL CHECK (char_length(btrim(title)) BETWEEN 2 AND 180)` | |
 | `utilization_path` | `text` | `NOT NULL CHECK (utilization_path IN ('RENT', 'SELL', 'REUSE'))` | |
-| `event_or_project_name` | `text` | | e.g., `"Annual Hackathon 2026"` |
+| `event_or_project_name` | `text` | | |
 | `start_date` | `date` | | Required for `RENT` (inclusive) |
 | `end_date` | `date` | | Required for `RENT` (exclusive) |
 | `target_city` | `text` | `NOT NULL` | |
 | `target_region` | `text` | | |
-| `budget_ceiling` | `numeric(12, 2)` | `CHECK (budget_ceiling IS NULL OR budget_ceiling >= 0)` | Optional total budget |
-| `currency` | `char(3)` | `NOT NULL DEFAULT 'USD'` | |
+| `target_country` | `char(2)` | `NOT NULL CHECK (target_country ~ '^[A-Z]{2}$')` | Explicit ISO 3166-1 alpha-2 (no default) |
+| `budget_ceiling` | `numeric(12, 2)` | `CHECK (budget_ceiling IS NULL OR budget_ceiling >= 0)` | |
+| `currency` | `char(3)` | `NOT NULL CHECK (currency ~ '^[A-Z]{3}$')` | Explicit ISO 4217 code (no default) |
 | `status` | `text` | `NOT NULL DEFAULT 'open' CHECK (status IN ('draft', 'open', 'partially_fulfilled', 'fulfilled', 'cancelled'))` | |
 | `notes` | `text` | | |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 | `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
-| **Table Constraints** | | `CHECK ((utilization_path <> 'RENT' AND (start_date IS NULL OR end_date IS NULL OR end_date > start_date)) OR (utilization_path = 'RENT' AND start_date IS NOT NULL AND end_date IS NOT NULL AND end_date > start_date))` | Date integrity |
+| **Table Constraint** | | `CHECK ((utilization_path <> 'RENT' AND (start_date IS NULL OR end_date IS NULL OR end_date > start_date)) OR (utilization_path = 'RENT' AND start_date IS NOT NULL AND end_date IS NOT NULL AND end_date > start_date))` | |
 
-#### `requirement_items`
+### 4.10 `requirement_items`
+Individual line items belonging to a `requirements` header (e.g., 40 laptops, 5 projectors, 40 chairs).
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
 | `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | |
 | `requirement_id` | `uuid` | `NOT NULL REFERENCES public.requirements(id) ON DELETE CASCADE` | |
 | `category_slug` | `text` | `NOT NULL REFERENCES public.asset_categories(slug) ON DELETE RESTRICT` | |
-| `item_label` | `text` | `NOT NULL CHECK (char_length(btrim(item_label)) >= 2)` | e.g., `"Laptop"`, `"Projector"` |
+| `item_label` | `text` | `NOT NULL CHECK (char_length(btrim(item_label)) >= 2)` | |
 | `required_quantity` | `integer` | `NOT NULL CHECK (required_quantity >= 1)` | |
 | `min_condition_grade` | `text` | `CHECK (min_condition_grade IN ('new', 'like_new', 'good', 'fair'))` | |
-| `required_specs` | `jsonb` | `NOT NULL DEFAULT '{}'::jsonb` | Deterministic spec filter |
+| `required_specs` | `jsonb` | `NOT NULL DEFAULT '{}'::jsonb` | |
 | `max_unit_budget` | `numeric(12, 2)` | `CHECK (max_unit_budget IS NULL OR max_unit_budget >= 0)` | |
 | `sort_order` | `integer` | `NOT NULL DEFAULT 0` | |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 
-### 4.9 `smartmatch_results`
-Persisted deterministic match explanations generated per requirement line item (written via server-side SmartMatch evaluation).
+### 4.11 `smartmatch_results`
+Deterministic match snapshots generated per `(requirement_item_id, listing_id)`, supporting partial-fulfillment tracking.
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
@@ -276,58 +320,66 @@ Persisted deterministic match explanations generated per requirement line item (
 | `requirement_item_id` | `uuid` | `NOT NULL REFERENCES public.requirement_items(id) ON DELETE CASCADE` | |
 | `listing_id` | `uuid` | `NOT NULL REFERENCES public.asset_listings(id) ON DELETE CASCADE` | |
 | `eligible` | `boolean` | `NOT NULL` | Hard-constraint pass/fail |
-| `available_quantity` | `integer` | `NOT NULL CHECK (available_quantity >= 0)` | Verified at `computed_at` |
-| `score` | `numeric(5, 2)` | `NOT NULL CHECK (score BETWEEN 0 AND 100)` | Deterministic score |
-| `match_reasons` | `jsonb` | `NOT NULL DEFAULT '[]'::jsonb` | Explainable passed criteria |
-| `failed_constraints` | `jsonb` | `NOT NULL DEFAULT '[]'::jsonb` | Explainable disqualifiers |
+| `available_quantity` | `integer` | `NOT NULL CHECK (available_quantity >= 0)` | Listing availability at `computed_at` |
+| `suggested_quantity` | `integer` | `NOT NULL DEFAULT 0 CHECK (suggested_quantity >= 0)` | `LEAST(available_quantity, remaining_needed)` |
+| `fulfillment_scope` | `text` | `NOT NULL CHECK (fulfillment_scope IN ('full', 'partial', 'none'))` | Explicitly distinguishes partial matches |
+| `score` | `numeric(5, 2)` | `NOT NULL CHECK (score BETWEEN 0 AND 100)` | Deterministic weighted score |
+| `match_reasons` | `jsonb` | `NOT NULL DEFAULT '[]'::jsonb` | |
+| `failed_constraints` | `jsonb` | `NOT NULL DEFAULT '[]'::jsonb` | |
 | `computed_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
-| **Table Constraint** | | `UNIQUE (requirement_item_id, listing_id)` | Upsert per evaluation run |
+| **Table Constraints** | | `UNIQUE (requirement_item_id, listing_id)` | |
+| | | `CHECK (suggested_quantity <= available_quantity)` | |
 
-### 4.10 `requests`
-Unified requester-to-owner workflow records for `RENT` requests, `SELL` enquiries/offers, and `REUSE` transfer requests.
+### 4.12 `requests`
+Unified requester-to-owner workflow records across `RENT`, `SELL`, and `REUSE`.
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
 | `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | |
 | `listing_id` | `uuid` | `NOT NULL` | |
-| `asset_id` | `uuid` | `NOT NULL` | Derived from listing |
-| `owner_org_id` | `uuid` | `NOT NULL` | Derived from listing |
-| `requester_org_id` | `uuid` | `NOT NULL REFERENCES public.organizations(id) ON DELETE RESTRICT` | Derived from verified caller membership |
-| `requester_user_id` | `uuid` | `NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` | Must equal `auth.uid()` on insert |
-| `requirement_item_id` | `uuid` | `REFERENCES public.requirement_items(id) ON DELETE SET NULL` | Optional SmartMatch link |
-| `request_path` | `text` | `NOT NULL CHECK (request_path IN ('RENT', 'SELL', 'REUSE'))` | Must match `asset_listings.listing_path` |
+| `asset_id` | `uuid` | `NOT NULL` | Bound to listing via composite FK |
+| `owner_org_id` | `uuid` | `NOT NULL` | Bound to listing via composite FK |
+| `requester_org_id` | `uuid` | `NOT NULL REFERENCES public.organizations(id) ON DELETE RESTRICT` | Server-verified active org membership |
+| `requester_user_id` | `uuid` | `NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` | Matches `auth.uid()` |
+| `requirement_item_id` | `uuid` | `REFERENCES public.requirement_items(id) ON DELETE SET NULL` | Optional SmartMatch source line item |
+| `request_path` | `text` | `NOT NULL CHECK (request_path IN ('RENT', 'SELL', 'REUSE'))` | Enforced `= asset_listings.listing_path` |
 | `requested_quantity` | `integer` | `NOT NULL CHECK (requested_quantity >= 1)` | |
+| `transferred_quantity` | `integer` | `NOT NULL DEFAULT 0 CHECK (transferred_quantity >= 0)` | Populated on `SELL`/`REUSE` completion |
 | `start_date` | `date` | | Required for `RENT` (inclusive) |
 | `end_date` | `date` | | Required for `RENT` (exclusive) |
-| `proposed_amount` | `numeric(12, 2)` | `CHECK (proposed_amount IS NULL OR proposed_amount >= 0)` | Offer / quoted amount |
-| `currency` | `char(3)` | `NOT NULL DEFAULT 'USD'` | |
+| `proposed_amount` | `numeric(12, 2)` | `CHECK (proposed_amount IS NULL OR proposed_amount >= 0)` | |
+| `currency` | `char(3)` | `NOT NULL CHECK (currency ~ '^[A-Z]{3}$')` | Explicit ISO 4217 code (no default) |
 | `delivery_preference` | `text` | `NOT NULL DEFAULT 'pickup' CHECK (delivery_preference IN ('pickup', 'delivery'))` | |
-| `delivery_location` | `text` | | Handover/delivery destination |
+| `delivery_location` | `text` | | |
 | `requester_notes` | `text` | | |
 | `owner_decision_notes` | `text` | | |
-| `status` | `text` | `NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'declined', 'cancelled', 'completed'))` | |
-| `reviewed_by` | `uuid` | `REFERENCES auth.users(id) ON DELETE SET NULL` | Owner org reviewer |
+| `status` | `text` | `NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'declined', 'cancelled', 'completed'))` | State-machine enforced |
+| `reviewed_by` | `uuid` | `REFERENCES auth.users(id) ON DELETE SET NULL` | |
 | `reviewed_at` | `timestamptz` | | |
+| `completed_at` | `timestamptz` | | Required when `status = 'completed'` |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 | `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
-| **Table Constraints** | | `FOREIGN KEY (listing_id, asset_id, owner_org_id) REFERENCES public.asset_listings(id, asset_id, organization_id) ON DELETE RESTRICT` | Prevents owner/asset spoofing |
-| | | `CHECK ((request_path <> 'RENT' AND (start_date IS NULL OR end_date IS NULL OR end_date > start_date)) OR (request_path = 'RENT' AND start_date IS NOT NULL AND end_date IS NOT NULL AND end_date > start_date))` | Date bounds invariant |
-| | | `CHECK (request_path = 'REUSE' OR requester_org_id <> owner_org_id)` | Allows internal REUSE; blocks self-rent/sell |
+| **Table Constraints** | | `FOREIGN KEY (listing_id, asset_id, owner_org_id, request_path) REFERENCES public.asset_listings(id, asset_id, organization_id, listing_path) ON DELETE RESTRICT` | Enforces listing/asset/org/path match |
+| | | `UNIQUE (id, listing_id, asset_id, owner_org_id, requester_org_id, request_path, requested_quantity, start_date, end_date)` | Target for strict `bookings` FK |
+| | | `CHECK ((request_path <> 'RENT' AND (start_date IS NULL OR end_date IS NULL OR end_date > start_date)) OR (request_path = 'RENT' AND start_date IS NOT NULL AND end_date IS NOT NULL AND end_date > start_date))` | |
+| | | `CHECK (request_path = 'REUSE' OR requester_org_id <> owner_org_id)` | Blocks self-rent/sell; allows internal reuse |
+| | | `CHECK ((status = 'completed' AND completed_at IS NOT NULL AND (request_path = 'RENT' OR transferred_quantity = requested_quantity)) OR (status <> 'completed' AND transferred_quantity = 0 AND completed_at IS NULL))` | Completion quantity invariant |
 
-### 4.11 `bookings`
-Confirmed rental reservations. A `requests` row is **never** a confirmed booking until owner approval creates a `bookings` row inside an atomic reservation transaction.
+### 4.13 `bookings`
+Confirmed rental reservations. Created exclusively upon atomic approval of a `RENT` request.
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
 | `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | |
-| `request_id` | `uuid` | `NOT NULL UNIQUE REFERENCES public.requests(id) ON DELETE RESTRICT` | 1:1 with approved rental request |
-| `listing_id` | `uuid` | `NOT NULL` | |
-| `asset_id` | `uuid` | `NOT NULL` | |
-| `owner_org_id` | `uuid` | `NOT NULL` | |
-| `requester_org_id` | `uuid` | `NOT NULL REFERENCES public.organizations(id) ON DELETE RESTRICT` | |
-| `reserved_quantity` | `integer` | `NOT NULL CHECK (reserved_quantity >= 1)` | Locked unit count |
-| `start_date` | `date` | `NOT NULL` | Inclusive |
-| `end_date` | `date` | `NOT NULL` | Exclusive |
+| `request_id` | `uuid` | `NOT NULL UNIQUE` | 1:1 with source `RENT` request |
+| `listing_id` | `uuid` | `NOT NULL` | Must match `requests.listing_id` |
+| `asset_id` | `uuid` | `NOT NULL` | Must match `requests.asset_id` |
+| `owner_org_id` | `uuid` | `NOT NULL` | Must match `requests.owner_org_id` |
+| `requester_org_id` | `uuid` | `NOT NULL` | Must match `requests.requester_org_id` |
+| `request_path` | `text` | `NOT NULL DEFAULT 'RENT' CHECK (request_path = 'RENT')` | Restricts bookings strictly to `RENT` |
+| `reserved_quantity` | `integer` | `NOT NULL CHECK (reserved_quantity >= 1)` | Must match `requests.requested_quantity` |
+| `start_date` | `date` | `NOT NULL` | Must match `requests.start_date` |
+| `end_date` | `date` | `NOT NULL` | Must match `requests.end_date` |
 | `status` | `text` | `NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'handed_over', 'returned', 'cancelled'))` | |
 | `approved_by` | `uuid` | `NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` | |
 | `approved_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
@@ -338,33 +390,35 @@ Confirmed rental reservations. A `requests` row is **never** a confirmed booking
 | `return_condition_notes` | `text` | | |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 | `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
-| **Table Constraints** | | `FOREIGN KEY (listing_id, asset_id, owner_org_id) REFERENCES public.asset_listings(id, asset_id, organization_id) ON DELETE RESTRICT` | |
+| **Table Constraints** | | `FOREIGN KEY (request_id, listing_id, asset_id, owner_org_id, requester_org_id, request_path, reserved_quantity, start_date, end_date) REFERENCES public.requests(id, listing_id, asset_id, owner_org_id, requester_org_id, request_path, requested_quantity, start_date, end_date) ON DELETE RESTRICT` | Hard DB guarantee against request mismatch |
+| | | `UNIQUE (id, asset_id, owner_org_id, reserved_quantity, start_date, end_date)` | Target for strict `availability_blocks` FK |
 | | | `CHECK (end_date > start_date)` | |
 
-### 4.12 `availability_blocks`
-Date-interval reservations (`block_type = 'booking'`) and owner holds (`'maintenance'`, `'internal_hold'`). Uses PostgreSQL `daterange(start_date, end_date, '[)')` (start-inclusive, end-exclusive) for exact overlap checks.
+### 4.14 `availability_blocks`
+Date-interval reservations (`block_type = 'booking'`) and owner holds (`'maintenance'`, `'internal_hold'`).
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
 | `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | |
 | `asset_id` | `uuid` | `NOT NULL` | |
 | `organization_id` | `uuid` | `NOT NULL` | Owner org |
-| `booking_id` | `uuid` | `UNIQUE REFERENCES public.bookings(id) ON DELETE CASCADE` | Non-null only for `'booking'` |
+| `booking_id` | `uuid` | `UNIQUE` | Non-null iff `block_type = 'booking'` |
 | `block_type` | `text` | `NOT NULL CHECK (block_type IN ('booking', 'maintenance', 'internal_hold'))` | |
-| `blocked_quantity` | `integer` | `NOT NULL CHECK (blocked_quantity >= 1)` | Units consumed in span |
-| `start_date` | `date` | `NOT NULL` | Inclusive |
-| `end_date` | `date` | `NOT NULL` | Exclusive |
-| `date_span` | `daterange` | `GENERATED ALWAYS AS (daterange(start_date, end_date, '[)')) STORED` | Half-open date span |
-| `is_active` | `boolean` | `NOT NULL DEFAULT true` | Set `false` on `returned`/`cancelled` |
+| `blocked_quantity` | `integer` | `NOT NULL CHECK (blocked_quantity >= 1)` | Must match `bookings.reserved_quantity` |
+| `start_date` | `date` | `NOT NULL` | Must match `bookings.start_date` |
+| `end_date` | `date` | `NOT NULL` | Must match `bookings.end_date` |
+| `date_span` | `daterange` | `GENERATED ALWAYS AS (daterange(start_date, end_date, '[)')) STORED` | Half-open `[start_date, end_date)` |
+| `is_active` | `boolean` | `NOT NULL DEFAULT true` | Synchronized with booking status |
 | `reason` | `text` | | **Private** to owner org |
 | `created_by` | `uuid` | `NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` | |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 | **Table Constraints** | | `FOREIGN KEY (asset_id, organization_id) REFERENCES public.assets(id, organization_id) ON DELETE CASCADE` | |
+| | | `FOREIGN KEY (booking_id, asset_id, organization_id, blocked_quantity, start_date, end_date) REFERENCES public.bookings(id, asset_id, owner_org_id, reserved_quantity, start_date, end_date) ON DELETE CASCADE` | Guarantees exact match whenever `booking_id` is non-null |
 | | | `CHECK (end_date > start_date)` | |
-| | | `CHECK ((block_type = 'booking' AND booking_id IS NOT NULL) OR (block_type <> 'booking' AND booking_id IS NULL))` | Link integrity |
+| | | `CHECK ((block_type = 'booking' AND booking_id IS NOT NULL) OR (block_type <> 'booking' AND booking_id IS NULL))` | |
 
-### 4.13 `asset_events`
-Append-only operational audit trail across listing lifecycle, booking state changes, sales completions, and reuse allocations.
+### 4.15 `asset_events`
+Append-only operational audit trail.
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
@@ -373,48 +427,111 @@ Append-only operational audit trail across listing lifecycle, booking state chan
 | `owner_org_id` | `uuid` | `NOT NULL` | |
 | `related_request_id` | `uuid` | `REFERENCES public.requests(id) ON DELETE SET NULL` | |
 | `related_booking_id` | `uuid` | `REFERENCES public.bookings(id) ON DELETE SET NULL` | |
-| `event_type` | `text` | `NOT NULL CHECK (event_type IN ('asset_created', 'listing_published', 'request_submitted', 'request_declined', 'booking_confirmed', 'booking_handed_over', 'booking_returned', 'booking_cancelled', 'sale_completed', 'reuse_completed', 'maintenance_blocked'))` | |
+| `event_type` | `text` | `NOT NULL CHECK (event_type IN ('asset_created', 'listing_published', 'request_submitted', 'request_approved', 'request_declined', 'request_cancelled', 'booking_confirmed', 'booking_handed_over', 'booking_returned', 'booking_cancelled', 'sale_completed', 'reuse_completed', 'maintenance_blocked'))` | |
 | `actor_user_id` | `uuid` | `NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` | |
-| `payload` | `jsonb` | `NOT NULL DEFAULT '{}'::jsonb` | Non-secret state metadata |
+| `payload` | `jsonb` | `NOT NULL DEFAULT '{}'::jsonb` | |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
-| **Table Constraint** | | `FOREIGN KEY (asset_id, owner_org_id) REFERENCES public.assets(id, organization_id) ON DELETE CASCADE` | Prevents cross-org audit mismatch |
+| **Table Constraint** | | `FOREIGN KEY (asset_id, owner_org_id) REFERENCES public.assets(id, organization_id) ON DELETE CASCADE` | |
 
-### 4.14 `notifications`
-In-app operational alerts scoped to an organization and optionally a target user.
+### 4.16 `notifications`
+Organization/user notifications for workflow events.
 
 | Column | Type | Constraints / Default | Notes |
 | --- | --- | --- | --- |
 | `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | |
-| `organization_id` | `uuid` | `NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE` | Target org |
-| `recipient_user_id` | `uuid` | `REFERENCES auth.users(id) ON DELETE CASCADE` | Optional specific recipient |
+| `organization_id` | `uuid` | `NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE` | |
+| `recipient_user_id` | `uuid` | `REFERENCES auth.users(id) ON DELETE CASCADE` | Optional specific target user |
 | `category` | `text` | `NOT NULL CHECK (category IN ('request', 'booking', 'smartmatch', 'asset', 'system'))` | |
-| `tone` | `text` | `NOT NULL DEFAULT 'primary' CHECK (tone IN ('primary', 'teal', 'success', 'warning'))` | Matches UI tokens |
+| `tone` | `text` | `NOT NULL DEFAULT 'primary' CHECK (tone IN ('primary', 'teal', 'success', 'warning'))` | |
 | `title` | `text` | `NOT NULL` | |
 | `body` | `text` | `NOT NULL` | |
-| `entity_type` | `text` | | e.g., `'request'`, `'booking'` |
+| `entity_type` | `text` | | |
 | `entity_id` | `uuid` | | |
-| `read_at` | `timestamptz` | | `NULL` = unread |
+| `read_at` | `timestamptz` | | Only `read_at` is mutable by users |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 
 ---
 
-## 5. Indexing Strategy
+## 5. Unified Inventory Accounting & Lifecycle Workflows (`RENT`, `SELL`, `REUSE`)
+
+### 5.1 One Inventory Accounting Equation Across All Three Paths
+Every physical `assets` row has `total_quantity >= 0` units owned by `organization_id`. Active listings allocate portions of that physical pool:
+
+1. **Listing Allocation Cap (Database Trigger on `asset_listings` and `assets`):**
+   - `SUM(asset_listings.quantity_offered WHERE asset_id = A AND status = 'active') <= assets.total_quantity`
+   - Enforced inside a `BEFORE INSERT OR UPDATE` trigger on `asset_listings` (after acquiring `SELECT total_quantity FROM public.assets WHERE id = NEW.asset_id FOR UPDATE`) and a `BEFORE UPDATE OF total_quantity` trigger on `assets`.
+   - Pausing a listing (`status = 'paused'`) releases its allocation slice so those units can be re-allocated, provided no confirmed future rentals or approved pending transfers remain on it. Resuming a paused listing re-checks `SUM(active quantity_offered) <= assets.total_quantity`.
+
+2. **Rental Availability (`RENT`):**
+   - A `RENT` listing has capacity `L.quantity_offered` and belongs to asset `A` (`A.total_quantity`).
+   - On any `[p_start, p_end)` interval, available units for `L` equal:
+     `available_rent_qty = LEAST(L.quantity_offered - peak_booking_blocks(listing_id, p_start, p_end), A.total_quantity - peak_all_active_blocks(asset_id, p_start, p_end) - active_transfer_holds(asset_id))`
+   - Because `SUM(active quantity_offered) <= A.total_quantity`, `SELL`/`REUSE` active slices never encroach on `L.quantity_offered`, while `maintenance` and `internal_hold` blocks on `A` still constrain every listing sharing `A`.
+
+3. **Sale & Reuse Commitments (`SELL` and `REUSE`):**
+   - **Pending (`status = 'pending'`):** Advisory enquiry/offer only; holds zero stock.
+   - **Approved (`status = 'approved'`):** Commits `requested_quantity` against the listing while handover/transfer is coordinated. Remaining offerable stock on `L` is:
+     `available_transfer_qty = L.quantity_offered - SUM(requests.requested_quantity WHERE listing_id = L.id AND request_path IN ('SELL', 'REUSE') AND status = 'approved')`
+     Approving a `SELL`/`REUSE` request requires `requested_quantity <= available_transfer_qty` AND ensures `A.total_quantity - new_committed_total >= peak_future_bookings_and_holds(A.id)`.
+   - **Completed (`status = 'completed'`):** Atomically executes in one `FOR UPDATE` transaction on `assets`, `asset_listings`, and `requests`:
+     1. Set `requests.status = 'completed'`, `transferred_quantity = requested_quantity`, `completed_at = now()`.
+     2. Decrement `assets.total_quantity := assets.total_quantity - transferred_quantity`.
+     3. Decrement `asset_listings.quantity_offered := asset_listings.quantity_offered - transferred_quantity` (if `0`, set `status = 'closed'`; if `min_order_quantity > quantity_offered`, set `min_order_quantity = quantity_offered`).
+     4. Insert immutable ledger row into `inventory_movements` (`movement_type = 'sale_completed' | 'reuse_transferred'`, `quantity_delta = -transferred_quantity`, `balance_after = assets.total_quantity`).
+     5. Insert `asset_events` row and notify `requester_org_id`.
+   - **Cancelled (`status = 'cancelled'`):** Cancelling an `approved` `SELL`/`REUSE` request prior to completion releases its committed quantity back to `L` with zero change to `assets.total_quantity`.
+
+### 5.2 Request State Machine & Path-Specific Transitions
+Enforced by a `BEFORE INSERT OR UPDATE` trigger (`enforce_request_workflow`) on `public.requests`:
+
+| Path | Allowed Transitions | Forbidden Transitions |
+| --- | --- | --- |
+| **All paths (Insert)** | Must initialize with `status = 'pending'`, `transferred_quantity = 0`, `completed_at IS NULL`, `reviewed_by IS NULL`, targeting `asset_listings.status = 'active'` | Inserting pre-approved or completed requests |
+| **`RENT`** | `pending → approved` (atomic reservation RPC only)<br>`pending → declined` (owner)<br>`pending → cancelled` (requester)<br>`approved → cancelled` (only synced from `bookings.status = 'cancelled'`)<br>`approved → completed` (only synced from `bookings.status = 'returned'`) | `pending → completed`<br>Manual `approved → cancelled/completed` bypassing `bookings` |
+| **`SELL` / `REUSE`** | `pending → approved` (owner, after capacity hold check)<br>`pending → declined` (owner)<br>`pending → cancelled` (requester)<br>`approved → completed` (owner, atomic inventory deduction + ledger)<br>`approved → cancelled` (owner/requester prior to completion) | `pending → completed` (must pass `approved` hold verification)<br>Creating any row in `bookings` |
+| **Terminal (`declined`, `cancelled`, `completed`)** | None (immutable final states) | Any further status or quantity mutation |
+
+---
+
+## 6. Concurrency-Safe Rental & Transfer Locking
+
+All capacity-sensitive operations acquire locks in **strict deterministic order** (`requests` if updating a request → `assets FOR UPDATE` → `asset_listings FOR UPDATE`) inside a single PostgreSQL transaction so concurrent requests cannot deadlock or oversell:
+
+1. **Rental Approval (`approve_rental_request`):**
+   - Locks `requests` (`FOR UPDATE`), verifies `status = 'pending'` and `request_path = 'RENT'`.
+   - Locks `assets` (`FOR UPDATE`), locks `asset_listings` (`FOR UPDATE`), checks `assets.operational_status = 'active'`, `asset_listings.status = 'active'`, and `available_from`/`available_until` inclusive window bounds.
+   - Computes peak simultaneous allocation across `[start_date, end_date)` using boundary-point sweep-line evaluation over active `availability_blocks` (`WHERE is_active = true AND date_span && daterange(start_date, end_date, '[)')`) — ensuring non-overlapping adjacent bookings (`[Dec 10, Dec 12)` and `[Dec 12, Dec 14)`) take `MAX`, not `SUM`.
+   - Verifies both:
+     - Listing-scoped booking peak + `requested_quantity` `<=` `asset_listings.quantity_offered`, AND
+     - Asset-wide active block peak + approved `SELL`/`REUSE` transfer holds + `requested_quantity` `<=` `assets.total_quantity`.
+   - Atomically inserts `bookings` (`status = 'confirmed'`), inserts `availability_blocks` (`block_type = 'booking'`, `is_active = true`), updates `requests.status = 'approved'`, writes `asset_events`, and emits notification.
+2. **Booking State Sync & Trigger Enforcement:**
+   - A `BEFORE INSERT OR UPDATE` trigger on `bookings` verifies the parent `requests` row is `'approved'` (or `'completed'` when returning) and prevents modifying `reserved_quantity`, `start_date`, or `end_date` after confirmation.
+   - An `AFTER INSERT OR UPDATE` trigger on `bookings` keeps `availability_blocks.is_active` synchronized (`true` for `'confirmed'`/`'handed_over'`, `false` for `'returned'`/`'cancelled'`) and updates `requests.status` (`'completed'` on `'returned'`, `'cancelled'` on `'cancelled'`).
+3. **Maintenance Holds & Capacity Reductions:**
+   - Inserting a `'maintenance'` or `'internal_hold'` block into `availability_blocks`, or lowering `assets.total_quantity` / `asset_listings.quantity_offered`, acquires `assets FOR UPDATE` and verifies future confirmed bookings + approved transfer holds are never violated.
+
+---
+
+## 7. Indexing Strategy
 
 ### Marketplace Discovery & SmartMatch Indexes
-- `idx_asset_listings_marketplace_filter`: Partial composite B-tree on `public.asset_listings (listing_path, category_slug, public_city, condition_grade, rate_amount) WHERE status = 'active' AND visibility = 'marketplace'` — fast path/category/location/price filtering.
-- `idx_asset_listings_specs_gin`: Partial GIN index on `public.asset_listings USING gin (specifications) WHERE status = 'active' AND visibility = 'marketplace'` — fast JSONB containment (`@>`) checks in SmartMatch.
-- `idx_asset_listings_org_status`: B-tree on `public.asset_listings (organization_id, status, updated_at DESC)` — fast owner "My Assets" management.
+- `idx_asset_listings_marketplace`: Partial composite B-tree on `public.asset_listings (listing_path, category_slug, public_city, condition_grade, rate_amount) WHERE status = 'active' AND visibility = 'marketplace'`.
+- `idx_asset_listings_specs_gin`: Partial GIN index on `public.asset_listings USING gin (specifications) WHERE status = 'active' AND visibility = 'marketplace'`.
+- `idx_asset_listings_org_status`: B-tree on `public.asset_listings (organization_id, status, updated_at DESC)`.
 - `idx_asset_listings_avail_window`: Partial B-tree on `public.asset_listings (available_from, available_until) WHERE status = 'active'`.
 
-### Rental Availability & Concurrency Indexes
-- `idx_availability_blocks_active_span`: Partial GiST index on `public.availability_blocks USING gist (asset_id, date_span) WHERE is_active` (via `btree_gist`) — accelerates `asset_id = $1 AND date_span && daterange($2, $3, '[)')` overlap queries.
+### Rental Availability, Inventory & Operations Indexes
+- `idx_availability_blocks_active_span`: Partial GiST index on `public.availability_blocks USING gist (asset_id, date_span) WHERE is_active` (via `btree_gist`).
+- `idx_bookings_listing_active_dates`: Partial B-tree on `public.bookings (listing_id, start_date, end_date) WHERE status IN ('confirmed', 'handed_over')`.
 - `idx_bookings_owner_status_dates`: B-tree on `public.bookings (owner_org_id, status, start_date, end_date)`.
 - `idx_bookings_requester_status_dates`: B-tree on `public.bookings (requester_org_id, status, start_date, end_date)`.
-
-### Operations, Requirements & Notifications Indexes
-- `idx_org_members_user_active`: Partial B-tree on `public.organization_members (user_id, organization_id, role) WHERE status = 'active'` — fast RLS membership evaluation.
+- `idx_inventory_movements_asset_created`: B-tree on `public.inventory_movements (asset_id, created_at DESC)`.
+- `idx_org_members_user_active`: Partial B-tree on `public.organization_members (user_id, organization_id, role) WHERE status = 'active'`.
 - `idx_requests_owner_status`: B-tree on `public.requests (owner_org_id, status, created_at DESC)`.
 - `idx_requests_requester_status`: B-tree on `public.requests (requester_org_id, status, created_at DESC)`.
+- `idx_requests_listing_active_hold`: Partial B-tree on `public.requests (listing_id, request_path) WHERE status = 'approved'`.
+- `idx_requests_req_item`: Partial B-tree on `public.requests (requirement_item_id, status) WHERE requirement_item_id IS NOT NULL`.
 - `idx_requirements_org_status`: B-tree on `public.requirements (requester_org_id, status, created_at DESC)`.
 - `idx_requirement_items_req_cat`: B-tree on `public.requirement_items (requirement_id, category_slug)`.
 - `idx_notifications_org_unread`: Partial B-tree on `public.notifications (organization_id, created_at DESC) WHERE read_at IS NULL`.
@@ -422,183 +539,119 @@ In-app operational alerts scoped to an organization and optionally a target user
 
 ---
 
-## 6. Public vs. Private Data Classification
+## 8. SQL Privileges (`GRANT`/`REVOKE`), Public/Private Boundaries & RLS
 
-| Data Surface | Visibility | Enforcement Mechanism |
-| --- | --- | --- |
-| `asset_listings` (`status = 'active'` and `visibility = 'marketplace'`) | **Discoverable** (authenticated users; optional public browse) | RLS policy allows `SELECT` only when `status = 'active' AND visibility = 'marketplace'`. Contains city/region & public summary only — **no** street addresses or serial tags. |
-| Computed date availability count for an active marketplace listing | **Discoverable** (integer count only) | Returned via a narrow read-only query/server endpoint; never exposes `bookings`, `requester_org_id`, or maintenance `reason`. |
-| `asset_categories` | **Discoverable** | Read-only taxonomy lookup (`SELECT` for `anon`/`authenticated`). |
-| `asset_listings` (`draft`, `paused`, `closed`, or `visibility = 'organization'`) | **Private to owner org** | RLS requires active `organization_members` membership in `organization_id`. |
-| `assets` (`address_line`, `serial_or_tag`, `total_quantity`, `operational_status`) | **Private to owner org** | Strict owner-org-only RLS; never exposed in public marketplace queries. |
-| `organizations` (`contact_email`, workspace metadata) | **Private to members** (counterparty contact shared only on approved requests/bookings via server view/API) | RLS restricts `organizations` rows to active `organization_members`. |
-| `profiles`, `organization_members` | **Private** | `profiles` visible to self (and co-members via org membership); `organization_members` visible only to members of that org. |
-| `asset_media` & Storage bucket `asset-media` | **Private by default** | Storage policies + RLS restrict reads/writes to owner org; short-lived signed URLs issued on demand for approved cover previews or active bookings. |
-| `requirements`, `requirement_items`, `smartmatch_results` | **Private to requester org** | Only active members of `requirements.requester_org_id` may read/write. |
-| `requests`, `bookings`, `asset_events` | **Private to owner & requester orgs** | RLS restricts `SELECT` to active members of `owner_org_id` or `requester_org_id` (`asset_events` restricted to `owner_org_id` and related booking counterparty where appropriate). |
-| `availability_blocks` | **Private to owner org** | Contains internal maintenance reasons and booking ties; never directly readable by external orgs. |
-| `notifications` | **Private to target org / recipient** | Visible only to active members of `organization_id` (and matching `recipient_user_id` when set). |
+### 8.1 SQL Privileges vs. RLS (Two Distinct Security Controls)
+In PostgreSQL, **SQL privileges (`GRANT` / `REVOKE`)** decide whether a database role (`anon`, `authenticated`, `service_role`) is permitted to touch a table, column, or function at all, whereas **Row Level Security (`RLS`)** filters which rows a role with table privileges may inspect or mutate.
+- Revoking `INSERT`, `UPDATE`, `DELETE`, or `SELECT` removes that capability even if an RLS policy exists.
+- Column-level grants (e.g., revoking table-wide `UPDATE` on `notifications` and granting only `UPDATE (read_at)`) stop clients from tampering with protected columns like `title`, `body`, or `organization_id`.
+- `REVOKE ALL ON SCHEMA public` / default table revocations ensure new objects never inherit permissive `PUBLIC` defaults.
 
----
+### 8.2 Anonymous vs. Authenticated Marketplace Discovery
+- **`anon` (unauthenticated visitors):** Read-only discovery of `asset_categories` and active marketplace listings (`asset_listings` where `status = 'active' AND visibility = 'marketplace'`, containing only curated public-safe columns: title, category, condition, city/region/country, `owner_display_name`, offered quantity, and terms). Zero access to `organizations`, `assets`, `asset_media`, `profiles`, `requests`, `bookings`, `availability_blocks`, `requirements`, `smartmatch_results`, `inventory_movements`, `asset_events`, or `notifications`.
+- **`authenticated` (signed-in users):** All `anon` discovery capabilities, plus org-scoped operations governed by active `organization_members` RLS and column-level privileges. Checking date-range availability, running SmartMatch, creating/approving requests, and viewing private asset media go through authenticated endpoints/functions.
 
-## 7. Organization-Scoped Row Level Security (RLS) Design
+### 8.3 `GRANT` / `REVOKE` Matrix
 
-RLS is **enabled and forced** on every table in `public`.
+| Object | `anon` | `authenticated` | `service_role` (Vercel Server Functions Only) |
+| --- | --- | --- | --- |
+| `asset_categories` | `SELECT` | `SELECT` | `ALL` |
+| `asset_listings` | `SELECT` (RLS: active + marketplace only) | `SELECT`, `INSERT`, `UPDATE`, `DELETE` (RLS: owner `owner`/`admin`/`manager`) | `ALL` |
+| `organizations` | **NONE** | `SELECT`, `UPDATE` (RLS: active members / `owner`+`admin`; `INSERT`/`DELETE` revoked — created via server API) | `ALL` |
+| `profiles` | **NONE** | `SELECT`, `INSERT`, `UPDATE` (RLS: `id = auth.uid()`) | `ALL` |
+| `organization_members` | **NONE** | `SELECT` (RLS: own row `user_id = auth.uid()`; org roster via server API) | `ALL` |
+| `assets` | **NONE** | `SELECT`, `INSERT`, `UPDATE`, `DELETE` (RLS: owner org roles) | `ALL` |
+| `asset_media` | **NONE** | `SELECT`, `INSERT`, `UPDATE`, `DELETE` (RLS: owner org roles) | `ALL` |
+| `inventory_movements` | **NONE** | `SELECT` (RLS: owner org members; writes only via server/ledger triggers) | `ALL` |
+| `requirements` & `requirement_items` | **NONE** | `SELECT`, `INSERT`, `UPDATE`, `DELETE` (RLS: requester org roles) | `ALL` |
+| `smartmatch_results` | **NONE** | `SELECT` (RLS: requester org members; writes server-only) | `ALL` |
+| `requests` | **NONE** | `SELECT` (RLS: owner or requester org); `INSERT`/`UPDATE` preferred via Vercel server API | `ALL` |
+| `bookings` | **NONE** | `SELECT` (RLS: owner or requester org); mutations via server/atomic workflow | `ALL` |
+| `availability_blocks` | **NONE** | `SELECT`, `INSERT`, `UPDATE`, `DELETE` (RLS: owner org `owner`/`admin`/`manager` for holds only) | `ALL` |
+| `asset_events` | **NONE** | `SELECT` (RLS: owner org members; append-only server/trigger writes) | `ALL` |
+| `notifications` | **NONE** | `SELECT`, `UPDATE (read_at)` ONLY (`INSERT`/`DELETE`/full `UPDATE` revoked) | `ALL` |
 
-### Membership Evaluation Without Casual `SECURITY DEFINER`
-Because `organization_members` is itself protected by RLS, querying `organization_members` inside policies on other tables works cleanly in two ways:
-1. **Direct `EXISTS` subquery on `organization_members`** (when `organization_members` allows `SELECT` where `user_id = auth.uid()`):
-   - Every user can always read **their own** membership rows (`user_id = auth.uid() AND status = 'active'`).
-   - Therefore, any table policy checking `EXISTS (SELECT 1 FROM public.organization_members m WHERE m.organization_id = <table>.organization_id AND m.user_id = auth.uid() AND m.status = 'active')` evaluates cleanly under **`SECURITY INVOKER`** with **zero** `SECURITY DEFINER` escalation and **zero** infinite recursion!
-   - To allow `owner`/`admin` members to view *other* members of their same organization without recursion on `organization_members`, either:
-     - Fetch full team rosters through an authenticated Vercel server function (`SUPABASE_SECRET_KEY` after verifying membership), **or**
-     - Use a single minimal, hardened `SECURITY DEFINER` membership helper (`auth_has_org_role(p_org_id uuid, p_roles text[])` with `SET search_path = ''`, `STABLE`, checking `auth.uid()` directly against `public.organization_members`, `REVOKE ALL FROM PUBLIC`, `GRANT EXECUTE TO authenticated`) strictly for `organization_members` admin roster visibility.
+*(Note: `service_role` / `SUPABASE_SECRET_KEY` is strictly confined to Vercel serverless runtime environment variables and is never exposed in `VITE_*` variables or browser bundles.)*
 
-### Policy Matrix Summary
-
-| Table | `SELECT` | `INSERT` | `UPDATE` | `DELETE` |
-| --- | --- | --- | --- | --- |
-| `organizations` | Active members of `id` | Denied from browser (handled via Vercel server function so org + owner member are atomic) | `owner` / `admin` only | Denied (soft-archive / server-gated) |
-| `profiles` | Self (`id = auth.uid()`) | Self (`id = auth.uid()`) | Self (`id = auth.uid()`) | Denied (cascade from `auth.users`) |
-| `organization_members` | Self (`user_id = auth.uid()`); full org roster via server API or hardened role check | `owner` / `admin` via server function / invite flow | `owner` / `admin` (cannot demote last `owner`) | `owner` / `admin` or self-leave (cannot remove last `owner`) |
-| `asset_categories` | All (`anon`, `authenticated`) | Denied (seeded via migrations) | Denied | Denied |
-| `assets` | Active members of `organization_id` | Active `owner`/`admin`/`manager`/`member` of `organization_id` (`created_by = auth.uid()`) | Active `owner`/`admin`/`manager` (or `member` on drafts) | Active `owner`/`admin` (fails if referenced by listings/bookings) |
-| `asset_media` | Active members of `organization_id` | Active `owner`/`admin`/`manager`/`member` of `organization_id` | Active `owner`/`admin`/`manager` | Active `owner`/`admin`/`manager` |
-| `asset_listings` | (`status = 'active' AND visibility = 'marketplace'`) OR active members of `organization_id` | Active `owner`/`admin`/`manager` of `organization_id` (must match `assets.organization_id` via composite FK) | Active `owner`/`admin`/`manager` of `organization_id` | Active `owner`/`admin` (only if no requests/bookings reference it) |
-| `requirements` & `requirement_items` | Active members of `requester_org_id` | Active `owner`/`admin`/`manager`/`member` of `requester_org_id` | Active `owner`/`admin`/`manager`/`member` of `requester_org_id` | Active `owner`/`admin`/`manager` of `requester_org_id` |
-| `smartmatch_results` | Active members of parent `requirements.requester_org_id` | Server-only (`SUPABASE_SECRET_KEY`) | Server-only | Server-only |
-| `requests` | Active members of `owner_org_id` OR `requester_org_id` | Active `owner`/`admin`/`manager`/`member` of `requester_org_id` (`requester_user_id = auth.uid()`, `status = 'pending'`) — **preferred via Vercel server function** | Requester may `cancel` `pending`; owner `owner`/`admin`/`manager` may `decline` or approve via atomic booking RPC/server function | Denied (use `cancelled` status for auditability) |
-| `bookings` | Active members of `owner_org_id` OR `requester_org_id` | Created **only** via atomic approval transaction/RPC (`approve_rental_request`) | Owner `owner`/`admin`/`manager` state transitions (`confirmed` → `handed_over` → `returned` / `cancelled`) | Denied (audit preservation) |
-| `availability_blocks` | Active members of `organization_id` | Owner `owner`/`admin`/`manager` for `maintenance`/`internal_hold` (after `assets` `FOR UPDATE` capacity check); `'booking'` blocks created by approval transaction | Owner `owner`/`admin`/`manager` (non-booking blocks; `'booking'` blocks updated only by booking transition) | Owner `owner`/`admin`/`manager` (`maintenance`/`internal_hold` only) |
-| `asset_events` | Active members of `owner_org_id` (plus booking-related events for `requester_org_id` via server API) | Server-only / transactional RPC | Denied (append-only) | Denied (append-only) |
-| `notifications` | Active members of `organization_id` (filtered to `recipient_user_id IS NULL OR recipient_user_id = auth.uid()`) | Server-only (`SUPABASE_SECRET_KEY`) | Recipient / active org member updating `read_at` only (column-level `GRANT UPDATE (read_at)` or server endpoint) | Denied (retention managed by cleanup) |
-
-### How Organization Spoofing Is Prevented
-1. Client payloads **never** decide `created_by`, `requester_user_id`, `approved_by`, or `owner_org_id` on their own:
-   - `requester_user_id` must match `auth.uid()`.
-   - `owner_org_id` and `asset_id` on `requests` and `bookings` are bound by composite foreign keys to `asset_listings(id, asset_id, organization_id)` and `assets(id, organization_id)`.
-   - Server endpoints derive the caller's `requester_org_id` by validating the JWT and checking `organization_members` for `(organization_id, user_id, status = 'active')` before any write.
-
----
-
-## 8. Concurrency-Safe Rental Approval Design
-
-When multiple requesters compete for overlapping dates on the same multi-unit asset (for example, `total_quantity = 50`, Listing A offers `50` laptops, Organizer 1 requests `30` for Dec 10–12, Organizer 2 requests `25` for Dec 11–13), a naive `EXCLUDE` constraint cannot express summed capacity `<= 50`, and a client-side pre-check suffers from TOCTOU race conditions.
-
-### Atomic Reservation Algorithm (`approve_rental_request`)
-
-Execution occurs inside **one PostgreSQL transaction** (invoked via a Vercel server function using an explicit DB transaction/RPC after verifying owner org `owner`/`admin`/`manager` authorization):
-
-1. **Lock Request & Verify State:**
-   - `SELECT * FROM public.requests WHERE id = p_request_id FOR UPDATE;`
-   - Verify `status = 'pending'`, `request_path = 'RENT'`, and `owner_org_id` matches the authorized owner's organization.
-2. **Acquire Exclusive Row Lock on Parent Asset (Serialization Point):**
-   - `SELECT id, total_quantity, operational_status FROM public.assets WHERE id = v_req.asset_id FOR UPDATE;`
-   - `SELECT id, status, quantity_offered, available_from, available_until FROM public.asset_listings WHERE id = v_req.listing_id FOR SHARE;`
-   - Because **every** rental approval, maintenance block insertion, and `assets.total_quantity` reduction locks the `assets` row first (`FOR UPDATE`), concurrent transactions targeting the same asset **serialize strictly** without deadlocking.
-   - Verify `assets.operational_status = 'active'` and `asset_listings.status = 'active'`, and verify `[v_req.start_date, v_req.end_date)` fits within `[available_from, available_until]` when set.
-3. **Compute Exact Peak Simultaneous Allocation Over `[start_date, end_date)`:**
-   - Do **not** sum all overlapping blocks blindly (two non-overlapping bookings `[Dec 10, Dec 12)` and `[Dec 12, Dec 14)` both overlap `[Dec 11, Dec 13)`, yet their simultaneous peak is `MAX`, not `SUM`!).
-   - Evaluate active `availability_blocks` overlapping `daterange(v_req.start_date, v_req.end_date, '[)')` at every interval boundary point `d` inside `[v_req.start_date, v_req.end_date)`:
-
-```sql
--- Conceptual peak-usage calculation while holding FOR UPDATE lock on public.assets
-WITH overlapping AS (
-  SELECT start_date, end_date, blocked_quantity
-  FROM public.availability_blocks
-  WHERE asset_id = v_req.asset_id
-    AND is_active = true
-    AND date_span && daterange(v_req.start_date, v_req.end_date, '[)')
-),
-sample_points AS (
-  SELECT v_req.start_date AS check_date
-  UNION
-  SELECT GREATEST(start_date, v_req.start_date) AS check_date
-  FROM overlapping
-),
-point_totals AS (
-  SELECT
-    sp.check_date,
-    COALESCE(SUM(o.blocked_quantity), 0) AS used_qty
-  FROM sample_points sp
-  LEFT JOIN overlapping o
-    ON o.start_date <= sp.check_date
-   AND sp.check_date < o.end_date
-  GROUP BY sp.check_date
-)
-SELECT COALESCE(MAX(used_qty), 0)
-INTO v_peak_blocked
-FROM point_totals;
-```
-
-   - Effective capacity cap: `v_effective_capacity := LEAST(v_asset.total_quantity, v_listing.quantity_offered);`
-   - Enforce invariant:
-     `IF v_peak_blocked + v_req.requested_quantity > v_effective_capacity THEN RAISE EXCEPTION 'INSUFFICIENT_AVAILABILITY'; END IF;`
-4. **Atomically Persist Reservation:**
-   - `INSERT INTO public.bookings (...) VALUES (..., status = 'confirmed') RETURNING id INTO v_booking_id;`
-   - `INSERT INTO public.availability_blocks (asset_id, organization_id, booking_id, block_type, blocked_quantity, start_date, end_date, created_by) VALUES (...);`
-   - `UPDATE public.requests SET status = 'approved', reviewed_by = v_actor_id, reviewed_at = now() WHERE id = p_request_id;`
-   - `INSERT INTO public.asset_events (...) VALUES (...);`
-   - Emit notification for `requester_org_id` (`booking_confirmed`).
-
-5. **Protect Capacity Decreases & Maintenance Holds:**
-   - Any owner update reducing `assets.total_quantity` or `asset_listings.quantity_offered`, or inserting a `'maintenance'` / `'internal_hold'` row in `availability_blocks`, must likewise acquire `FOR UPDATE` on `assets` and verify that future active bookings + blocks do not exceed the new capacity.
-   - When a booking transitions to `'returned'` or `'cancelled'`, mark the linked `availability_blocks.is_active = false` inside the same transaction so inventory is immediately released for subsequent bookings.
+### 8.4 RLS Policy & Anti-Spoofing Design
+- RLS is **enabled and forced** (`ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`) on all 16 tables in `public`.
+- Policies evaluate membership under **`SECURITY INVOKER`** using `EXISTS (SELECT 1 FROM public.organization_members m WHERE m.organization_id = <table>.organization_id AND m.user_id = auth.uid() AND m.status = 'active' ...)` because `organization_members` grants `SELECT` on `user_id = auth.uid()` without recursion.
+- `SECURITY DEFINER` is strictly avoided in general RLS/CRUD paths; the sole `SECURITY DEFINER` function in the base schema is the `auth.users` signup trigger `handle_new_user` (hardened with `SET search_path = ''`, minimal privilege, `REVOKE ALL FROM PUBLIC`).
 
 ---
 
 ## 9. Operations Assigned to Secure Vercel Server Functions
 
-While read queries for authorized org data and public marketplace listings can use `@supabase/supabase-js` with RLS, privileged, multi-step, cross-organization, and secret-dependent operations should execute in Vercel Serverless Functions (verifying the caller's Supabase JWT via `SUPABASE_JWKS_URL` and executing privileged steps with `SUPABASE_SECRET_KEY`):
+Privileged, multi-step, cross-organization, and secret-dependent workflows execute in Vercel Serverless Functions. **Every privileged Vercel endpoint must independently perform four mandatory checks before writing or returning private data:**
+1. **Verify JWT Identity:** Validate the Bearer token signature, expiration (`exp`), and issuer using `SUPABASE_JWKS_URL` (or Supabase Auth verification) to derive `actorUserId = sub`. Reject missing/invalid tokens with `401`.
+2. **Verify Active Membership:** Query `organization_members` using `SUPABASE_SECRET_KEY` for `(organization_id, user_id = actorUserId, status = 'active')`, deriving the authorized organization and role server-side (never trusting client body `organization_id`, `user_id`, or `role` claims).
+3. **Enforce Required Role:** Confirm the member's `role` satisfies the endpoint's permission level (`owner`/`admin`/`manager`/`member`), returning `403` otherwise.
+4. **Execute Atomic Domain Logic:** Perform state transitions, availability locks, ledger inserts, and cross-org notifications atomically.
 
-| Endpoint / Operation | Why Server-Side Execution Is Required |
+| Endpoint / Operation | Responsibilities |
 | --- | --- |
-| `POST /api/organizations` & member invitations | Atomically creates organization + initial `owner` membership row; prevents orphaned orgs and validates invite permissions without loosening table RLS. |
-| `GET /api/marketplace/listings/:id/availability` | Computes available unit count for a date window without exposing private `bookings` or `availability_blocks.reason` rows. |
-| `POST /api/requests` | Validates caller membership in `requester_org_id`, verifies active listing terms/quantities, prevents spoofed org IDs, creates request, and writes a cross-org notification to `owner_org_id`. |
-| `POST /api/requests/:id/approve` & `/decline` | Verifies owner role (`owner`/`admin`/`manager`), runs the atomic reservation check + `bookings`/`availability_blocks` creation, logs `asset_events`, and notifies `requester_org_id`. |
-| `POST /api/bookings/:id/transition` | Enforces valid state transitions (`confirmed` → `handed_over` → `returned` / `cancelled`), releases `availability_blocks.is_active`, writes `asset_events`, and notifies counterparty. |
-| `POST /api/smartmatch/evaluate` | Executes deterministic SmartMatch across eligible listings and date-range availability without leaking private booking rows, and persists explainable `smartmatch_results`. |
-| `POST /api/assets/:id/media-url` | Verifies org membership or confirmed booking participation before generating short-lived signed URLs for private `asset-media` Storage objects. |
+| `POST /api/organizations` & `POST /api/organizations/:id/invitations` | Upserts caller `profiles`, creates `organizations` + initial active `owner` membership atomically; validates `owner`/`admin` role for member management. |
+| `GET /api/marketplace/listings/:id/availability` | Returns available integer unit count for `[start_date, end_date)` without exposing private `bookings`, `requester_org_id`, or `availability_blocks.reason`. |
+| `POST /api/requests` | Verifies requester org membership, validates listing active state, dates, quantities, and requirement linkage, inserts `requests`, and notifies `owner_org_id`. |
+| `POST /api/requests/:id/approve` & `/decline` | Verifies owner org `owner`/`admin`/`manager` role; for `RENT`, calls `approve_rental_request` atomic reservation transaction; for `SELL`/`REUSE`, verifies capacity and sets `approved` hold; notifies requester org. |
+| `POST /api/requests/:id/complete` | Verifies owner org `owner`/`admin`/`manager` role on `approved` `SELL`/`REUSE` request; atomically updates `requests.status = 'completed'`, `transferred_quantity`, `assets.total_quantity`, `asset_listings.quantity_offered`, inserts `inventory_movements`, logs `asset_events`, and notifies requester org. |
+| `POST /api/bookings/:id/transition` | Verifies owner org `owner`/`admin`/`manager` role; enforces `confirmed → handed_over → returned / cancelled`; updates linked `availability_blocks.is_active` and `requests.status`; notifies counterparty. |
+| `POST /api/smartmatch/evaluate` | Verifies requester org membership, runs deterministic SmartMatch across eligible active listings and date-range availability, persists `smartmatch_results`, and returns ranked explanations. |
+| `POST /api/assets/:id/media-url` | Verifies owner org membership or active/confirmed booking access before minting short-lived signed Storage URLs for private `asset-media` objects. |
 
 ---
 
-## 10. Deterministic SmartMatch Design (Non-AI, Fully Explainable)
+## 10. Deterministic SmartMatch & Partial Fulfillment Tracking
 
-SmartMatch in the MVP is **100% deterministic, rule-based, and explainable**. It must never claim AI reasoning or fabricate availability, stock, or prices.
+SmartMatch is **100% deterministic, rule-based, and explainable**. It makes no AI claims and never invents availability, stock, or prices.
 
-### Step-by-Step Matching Pipeline
-Given a `requirements` record and each child `requirement_items` row:
+### Deterministic Pipeline
+For a `requirements` record and each child `requirement_items` row:
 
-1. **Normalize & Validate:** Verify `required_quantity >= 1`, `utilization_path` (`RENT`, `SELL`, `REUSE`), `category_slug`, and (for `RENT`) valid `start_date < end_date`.
-2. **Hard Eligibility Filtering (Disqualifiers Recorded):**
+1. **Hard Eligibility Filtering (Recorded in `failed_constraints`):**
    - `asset_listings.status = 'active'` and (`visibility = 'marketplace'` OR `organization_id = requester_org_id` for internal reuse).
-   - `listing_path = requirement.utilization_path`.
-   - `category_slug = item.category_slug`.
-   - Condition grade meets or exceeds `item.min_condition_grade` (`new > like_new > good > fair`).
-   - `specifications @> item.required_specs` (all required structured specs satisfied).
-   - Listing window `[available_from, available_until]` covers `[start_date, end_date]` when configured.
-   - **Real Date-Range Capacity Check (`RENT`):** Calculate `available_qty = LEAST(asset.total_quantity, listing.quantity_offered) - peak_blocked(asset_id, start_date, end_date)`. Listings with `available_qty <= 0` or `available_qty < min_order_quantity` are ineligible.
-   - **Budget Filter:** If `item.max_unit_budget` is set, exclude listings whose unit price exceeds the budget ceiling (or flag explicitly as over-budget).
-3. **Deterministic Weighted Ranking (Eligible Candidates Only):**
-   - **Quantity Coverage (40 pts):** Full single-supplier fulfillment (`available_qty >= required_quantity`) earns 40 pts; partial fulfillment earns proportional points `40 * (available_qty / required_quantity)` and is explicitly labeled `Partial Supply (X of Y units available)`.
-   - **Location Match (25 pts):** Same `public_city` (25 pts), same `public_region` (15 pts), same `public_country` (5 pts).
-   - **Budget Fit (20 pts):** Lower cost relative to `max_unit_budget` (or `REUSE` zero-capex transfer) scores higher deterministically.
-   - **Condition & Verification Bonus (15 pts):** Higher condition grade (up to 10 pts) + verified organization badge if `verification_status = 'verified'` (5 pts).
-4. **Transparent Output & Bulk Requirement Handling:**
-   - Every candidate returns `match_reasons` (e.g., `["Category: laptops", "Available for Dec 10–12: 25 of 40 units", "Same city: Austin", "Within budget ($18/day <= $25/day)"]`) and `failed_constraints` for non-matching candidates.
-   - For multi-item event requirements (e.g., 40 laptops + 5 projectors + 40 chairs), matches are grouped per `requirement_item`. When no single supplier has all 40 laptops, SmartMatch surfaces multiple eligible owners and shows each owner's exact available quantity (`25 + 15`) without silently pretending one listing covers the entire line item.
+   - `listing_path = requirement.utilization_path` and `category_slug = item.category_slug`.
+   - `condition_grade` meets or exceeds `item.min_condition_grade` (`new > like_new > good > fair`).
+   - `specifications @> item.required_specs` satisfied.
+   - Inclusive window `[available_from, available_until]` covers `[start_date, end_date)` (`start_date >= available_from` and `(end_date - 1) <= available_until`).
+   - **Real Capacity Check:**
+     - `RENT`: `available_qty = available_rent_qty(listing_id, start_date, end_date)` (accounting for active bookings, maintenance/internal holds, and pending transfer commitments).
+     - `SELL` / `REUSE`: `available_qty = available_transfer_qty(listing_id)` (accounting for approved pending transfers and active rental/maintenance constraints).
+   - Candidate is ineligible if `available_qty <= 0`, `available_qty < min_order_quantity`, or price exceeds `item.max_unit_budget`.
+2. **Deterministic Scoring (0–100):**
+   - **Quantity Coverage (40 pts):** `40` if `available_qty >= remaining_needed`; proportional `40 * (available_qty / remaining_needed)` otherwise.
+   - **Location Fit (25 pts):** Same city (`25`), same region (`15`), same country (`5`).
+   - **Budget Fit (20 pts):** Lower cost relative to `max_unit_budget` (or `REUSE` zero-capex transfer).
+   - **Condition & Verification (15 pts):** Condition grade score (`0–10`) plus verified org bonus (`5` only if `verification_status = 'verified'`).
+
+### Partial SmartMatch Fulfillment Tracking
+For bulk event requirements (e.g., `40 laptops`, `5 projectors`, `40 chairs`):
+- `smartmatch_results` records `available_quantity`, `suggested_quantity = LEAST(available_quantity, remaining_needed)`, and `fulfillment_scope` (`'full'` vs `'partial'`) per `(requirement_item_id, listing_id)`.
+- Requesters can submit **multiple `requests` rows** against different supplier listings referencing the **same** `requirement_item_id` (e.g., `25` laptops from Owner A + `15` laptops from Owner B).
+- Per-item progress is computed deterministically from `requests`:
+  - `committed_qty = SUM(requested_quantity WHERE requirement_item_id = item.id AND status IN ('approved', 'completed'))`
+  - `pending_qty = SUM(requested_quantity WHERE requirement_item_id = item.id AND status = 'pending')`
+  - `remaining_qty = GREATEST(item.required_quantity - committed_qty, 0)`
+- The parent `requirements.status` transitions cleanly between `'open'` (0 committed), `'partially_fulfilled'` (some but not all items covered), and `'fulfilled'` (`committed_qty >= required_quantity` across every `requirement_item`).
 
 ---
 
 ## 11. Features Intentionally Deferred from MVP
 
-Consistent with [Product Scope](product-scope.md), the following capabilities are **excluded** from the initial schema and MVP implementation:
+Consistent with [Product Scope](product-scope.md), the following are excluded from the initial schema:
+- Payment processing, invoicing, payouts, and escrow tables.
+- Automated delivery/carrier dispatch and GPS telemetry tracking.
+- Real-time chat rooms or video calls.
+- AI valuation, demand forecasting, or photo condition grading.
+- ERP, CMMS, or external procurement integrations.
+- Automated KYB verification, legal contract signing, or insurance underwriting.
+- Unverified carbon or ESG accounting tables.
 
-- **Integrated payment processing, invoicing, and escrow** (`payments`, `payouts`, `invoices`, card/ACH settlement).
-- **Automated delivery, carrier dispatch, and live GPS tracking** (parties record pickup/delivery terms and confirm handover manually).
-- **Real-time messaging, chat rooms, or video calls.**
-- **AI-assisted asset valuation, demand forecasting, or photo condition grading.**
-- **External ERP, CMMS, or procurement connectors** (SAP, NetSuite, Procore).
-- **Automated KYB/legal verification or insurance underwriting tables** (`verification_status` remains `'unverified'` unless a verified workflow is implemented).
-- **Carbon / ESG emissions calculation tables** (deferred until an explicit, auditable methodology and source factors exist).
+---
+
+## 12. Remaining Unresolved Design Decisions
+
+1. **Unregistered-User Email Invitations:** Currently `organization_members.user_id` requires an existing `auth.users(id)`. Before implementing member invitations, confirm whether `POST /api/organizations/:id/invitations` will provision `auth.users` via Supabase Auth Admin `inviteUserByEmail` or whether a separate `organization_invitations` token table should be added for pre-signup email invites.
+2. **Receiving-Organization Inventory Creation on External `REUSE`:** Completed `REUSE` transfers decrement the source organization's `assets.total_quantity` via `inventory_movements`. Decide whether external `REUSE` completion should automatically create a draft `assets` record for `requester_org_id` or leave asset onboarding explicit for the receiving org.
+3. **Sub-Day (`hour`) Rental Granularity:** `asset_listings.rate_unit` intentionally restricts `RENT` units to `'day'`, `'week'`, and `'month'` to match `date`-based `[start_date, end_date)` bookings and `availability_blocks`. If hourly rentals are needed in MVP, `start_date`/`end_date` must switch to `timestamptz` with `tstzrange` overlap indexing.
+4. **Public (`anon`) vs. Authenticated-Only Marketplace Browsing:** The schema allows `anon` read-only browsing on active `visibility = 'marketplace'` listings while gating availability queries, SmartMatch, and requests to authenticated members. If the product requires login before viewing any B2B catalog, removing `anon` from `asset_listings` `SELECT` is a single-policy/grant change.
