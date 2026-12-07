@@ -96,8 +96,8 @@ function SidebarNavItem({
         className={cn(
           'size-4 shrink-0',
           isActive
-            ? 'text-[#0d0d0d]'
-            : 'text-sidebar-foreground/70 group-hover:text-white',
+            ? 'text-[#e6e6e6]'
+            : 'text-sidebar-foreground/70 group-hover:text-[#e6e6e6]',
         )}
         aria-hidden="true"
       />
@@ -109,7 +109,7 @@ function SidebarNavItem({
               className={cn(
                 'rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums',
                 isActive
-                  ? 'bg-white/50 text-[#0d0d0d]'
+                  ? 'bg-[#e6e6e6]/50 text-[#0d0d0d]'
                   : 'bg-sidebar-accent text-sidebar-foreground/90',
               )}
             >
