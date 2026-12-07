@@ -57,7 +57,7 @@ function BrandLogo({ collapsed }: { collapsed: boolean }) {
       </div>
       {!collapsed && (
         <div className="min-w-0">
-          <span className="block truncate text-base font-semibold tracking-tight text-white">
+          <span className="block truncate text-base font-semibold tracking-tight text-slate-950">
             AssetLoop
           </span>
           <p className="truncate text-[11px] font-medium text-sidebar-foreground/65">
@@ -204,12 +204,12 @@ function SidebarNavContent({
             collapsed && 'justify-center px-2',
           )}
         >
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-teal/20 text-emerald-300">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-teal/10 text-teal-700">
             <Building2 className="size-4" aria-hidden="true" />
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-white">
+              <p className="truncate text-xs font-medium text-slate-950">
                 Your workspace
               </p>
               <div className="mt-0.5 flex items-center gap-1.5">
