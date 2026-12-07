@@ -27,23 +27,23 @@ const ACCENT_STYLES: Record<
   { iconWrap: string; trendBadge: string; topBar: string }
 > = {
   primary: {
-    iconWrap: 'bg-blue-50 text-primary border-blue-100',
+    iconWrap: 'bg-[#d6e6f2] text-[#526b80] border-[#8db4d6]',
     trendBadge: 'text-primary',
     topBar: 'bg-primary',
   },
   success: {
-    iconWrap: 'bg-emerald-50 text-success border-emerald-100',
-    trendBadge: 'text-emerald-700',
+    iconWrap: 'bg-[#d6e6f2] text-[#526b80] border-[#8db4d6]',
+    trendBadge: 'text-[#526b80]',
     topBar: 'bg-success',
   },
   teal: {
-    iconWrap: 'bg-teal-50 text-teal border-teal-100',
+    iconWrap: 'bg-[#d6e6f2] text-[#526b80] border-[#8db4d6]',
     trendBadge: 'text-teal',
     topBar: 'bg-teal',
   },
   warning: {
-    iconWrap: 'bg-amber-50 text-amber-700 border-amber-100',
-    trendBadge: 'text-amber-700',
+    iconWrap: 'bg-white text-[#526b80] border-[#d6e6f2]',
+    trendBadge: 'text-[#526b80]',
     topBar: 'bg-warning',
   },
 }
@@ -62,7 +62,7 @@ export function KpiSummaryGrid({ items }: KpiSummaryGridProps) {
           return (
             <Card
               key={item.id}
-              className="relative gap-0 overflow-hidden border border-border bg-card py-0 shadow-xs ring-0 transition-colors hover:border-slate-300"
+              className="relative gap-0 overflow-hidden border border-border bg-card py-0 shadow-xs ring-0 transition-colors hover:border-[#8db4d6]"
             >
               <div className={cn('h-1 w-full', style.topBar)} aria-hidden="true" />
               <CardContent className="flex flex-1 flex-col justify-between p-5">
