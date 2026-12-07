@@ -57,7 +57,7 @@ function BrandLogo({ collapsed }: { collapsed: boolean }) {
       </div>
       {!collapsed && (
         <div className="min-w-0">
-          <span className="block truncate text-base font-semibold tracking-tight text-[#334155]">
+          <span className="block truncate text-base font-semibold tracking-tight text-[#0f1e3a]">
             AssetLoop
           </span>
           <p className="truncate text-[11px] font-medium text-sidebar-foreground/65">
@@ -96,7 +96,7 @@ function SidebarNavItem({
         className={cn(
           'size-4 shrink-0',
           isActive
-            ? 'text-[#334155]'
+            ? 'text-[#0f1e3a]'
             : 'text-sidebar-foreground/70 group-hover:text-white',
         )}
         aria-hidden="true"
@@ -109,7 +109,7 @@ function SidebarNavItem({
               className={cn(
                 'rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums',
                 isActive
-                  ? 'bg-white/50 text-[#334155]'
+                  ? 'bg-white/50 text-[#0f1e3a]'
                   : 'bg-sidebar-accent text-sidebar-foreground/90',
               )}
             >
@@ -204,12 +204,12 @@ function SidebarNavContent({
             collapsed && 'justify-center px-2',
           )}
         >
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#d6e6f2] text-[#526b80]">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#1e2f4f]/[0.08] text-[#1e2f4f]">
             <Building2 className="size-4" aria-hidden="true" />
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-[#334155]">
+              <p className="truncate text-xs font-medium text-[#0f1e3a]">
                 Your workspace
               </p>
               <div className="mt-0.5 flex items-center gap-1.5">
