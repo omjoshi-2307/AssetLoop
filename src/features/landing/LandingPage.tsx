@@ -9,7 +9,6 @@ import {
   Layers3,
   ShieldCheck,
   Sparkles,
-  Truck,
   Wallet,
   Recycle,
 } from 'lucide-react'
@@ -56,7 +55,7 @@ const sampleAssets = [
 
 function BrandMark({ light = false }: { light?: boolean }) {
   return (
-    <span className={cn('flex size-9 items-center justify-center rounded-xl', light ? 'bg-white text-[#334155]' : 'bg-[#8db4d6] text-white')}>
+    <span className={cn('flex size-9 items-center justify-center rounded-xl', light ? 'bg-white text-[#334155]' : 'bg-[#8db4d6] text-[#334155]')}>
       <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 8.5 12 4l8 4.5-8 4.5L4 8.5Z" />
         <path d="M4 12.5 12 17l8-4.5M4 16.5 12 21l8-4.5" />
@@ -133,16 +132,16 @@ export function LandingPage() {
                 <span className="rounded-full border border-[#d6e6f2] bg-[#d6e6f2] px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[#526b80]">MATCH READY</span>
               </div>
               <div className="p-5 sm:p-6">
-                <div className="rounded-xl bg-[#8db4d6] p-5 text-white">
+                <div className="rounded-xl bg-[#8db4d6] p-5 text-[#334155]">
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <p className="text-xs font-medium text-[#526b80]">REQUESTING</p>
                       <p className="mt-1 text-lg font-semibold tracking-tight">2-day technology event</p>
                       <p className="mt-1 text-xs text-[#526b80]">Illustrative requirement · Pune</p>
                     </div>
-                    <span className="rounded-lg bg-white/10 p-2.5"><Building2 className="size-5 text-white" /></span>
+                    <span className="rounded-lg bg-white/10 p-2.5"><Building2 className="size-5 text-[#334155]" /></span>
                   </div>
-                  <div className="mt-6 grid grid-cols-3 gap-2 border-t border-white/10 pt-4">
+                  <div className="mt-6 grid grid-cols-3 gap-2 border-t border-[#d6e6f2] pt-4">
                     <div><p className="text-2xl font-semibold tracking-tight">40</p><p className="mt-1 text-[11px] text-[#526b80]">Laptops</p></div>
                     <div><p className="text-2xl font-semibold tracking-tight">05</p><p className="mt-1 text-[11px] text-[#526b80]">Projectors</p></div>
                     <div><p className="text-2xl font-semibold tracking-tight">40</p><p className="mt-1 text-[11px] text-[#526b80]">Chairs</p></div>
@@ -150,9 +149,9 @@ export function LandingPage() {
                 </div>
 
                 <div className="my-5 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-slate-200" />
+                  <div className="h-px flex-1 bg-[#d6e6f2]" />
                   <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.16em] text-[#526b80]"><Sparkles className="size-3.5" /> SMARTMATCH</span>
-                  <div className="h-px flex-1 bg-slate-200" />
+                  <div className="h-px flex-1 bg-[#d6e6f2]" />
                 </div>
 
                 <div className="space-y-3">
@@ -233,12 +232,12 @@ export function LandingPage() {
 
       <section id="smartmatch" className="scroll-mt-20 bg-white">
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24">
-          <div className="overflow-hidden rounded-2xl bg-[#8db4d6] px-6 py-10 text-white sm:px-10 lg:px-14 lg:py-14">
+          <div className="overflow-hidden rounded-2xl bg-[#8db4d6] px-6 py-10 text-[#334155] sm:px-10 lg:px-14 lg:py-14">
             <div className="grid items-center gap-10 lg:grid-cols-[1fr_auto]">
               <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white"><Sparkles className="size-3.5" /> INTELLIGENT DISCOVERY</div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#334155]"><Sparkles className="size-3.5" /> INTELLIGENT DISCOVERY</div>
                 <h2 className="mt-5 text-3xl leading-tight font-semibold tracking-[-0.04em] sm:text-4xl">The right resource, for the right requirement.</h2>
-                <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">SmartMatch helps surface relevant assets by evaluating practical constraints such as category, quantity, location, budget and availability.</p>
+                <p className="mt-4 max-w-xl text-sm leading-7 text-[#526b80] sm:text-base">SmartMatch helps surface relevant assets by evaluating practical constraints such as category, quantity, location, budget and availability.</p>
               </div>
               <Link to="/app/smartmatch" className={buttonVariants({ size: 'lg', className: 'h-11 rounded-lg bg-white px-5 text-[#334155] hover:bg-[#d6e6f2]' })}>Explore SmartMatch <ArrowUpRight className="size-4" /></Link>
             </div>
