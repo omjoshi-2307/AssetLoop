@@ -3,9 +3,9 @@ import { cn } from '@/lib/utils'
 import type { AssetStatus, AssetWorkflow } from '@/features/dashboard/types'
 
 const WORKFLOW_STYLES: Record<AssetWorkflow, string> = {
-  RENT: 'border-[#0f1e3a] bg-[#1e2f4f]/[0.08] text-[#0f1e3a]',
-  SELL: 'border-[#1e2f4f]/[0.16] bg-white text-[#0f1e3a]',
-  REUSE: 'border-[#0f1e3a] bg-[#1e2f4f]/[0.08] text-[#0f1e3a]',
+  RENT: 'border-[#0d0d0d] bg-[#2b2b2b]/[0.08] text-[#0d0d0d]',
+  SELL: 'border-[#2b2b2b]/[0.16] bg-white text-[#0d0d0d]',
+  REUSE: 'border-[#0d0d0d] bg-[#2b2b2b]/[0.08] text-[#0d0d0d]',
 }
 
 const STATUS_CONFIG: Record<
@@ -13,19 +13,19 @@ const STATUS_CONFIG: Record<
   { badgeClass: string; dotClass: string }
 > = {
   Available: {
-    badgeClass: 'border-[#0f1e3a] bg-[#1e2f4f]/[0.08] text-[#0f1e3a]',
+    badgeClass: 'border-[#0d0d0d] bg-[#2b2b2b]/[0.08] text-[#0d0d0d]',
     dotClass: 'bg-success',
   },
   Rented: {
-    badgeClass: 'border-[#0f1e3a] bg-[#1e2f4f]/[0.08] text-[#0f1e3a]',
+    badgeClass: 'border-[#0d0d0d] bg-[#2b2b2b]/[0.08] text-[#0d0d0d]',
     dotClass: 'bg-primary',
   },
   Pending: {
-    badgeClass: 'border-[#1e2f4f]/[0.16] bg-white text-[#1e2f4f]',
+    badgeClass: 'border-[#2b2b2b]/[0.16] bg-white text-[#2b2b2b]',
     dotClass: 'bg-warning',
   },
   Maintenance: {
-    badgeClass: 'border-[#1e2f4f]/[0.16] bg-white text-[#1e2f4f]',
+    badgeClass: 'border-[#2b2b2b]/[0.16] bg-white text-[#2b2b2b]',
     dotClass: 'bg-primary',
   },
 }
