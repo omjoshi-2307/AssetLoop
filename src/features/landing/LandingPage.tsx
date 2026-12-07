@@ -15,6 +15,7 @@ import {
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { AssetLoopBrand } from '@/components/brand/AssetLoopBrand'
 
 const utilizationPaths = [
   {
@@ -53,24 +54,13 @@ const sampleAssets = [
   { name: 'Conference seating', meta: 'Event furniture · Surplus stock', quantity: '40 units', mode: 'REUSE' },
 ]
 
-function BrandMark({ light = false }: { light?: boolean }) {
-  return (
-    <span className={cn('flex size-9 items-center justify-center rounded-xl', light ? 'bg-[#e6e6e6] text-[#0d0d0d]' : 'bg-[#0d0d0d] text-[#e6e6e6]')}>
-      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M4 8.5 12 4l8 4.5-8 4.5L4 8.5Z" />
-        <path d="M4 12.5 12 17l8-4.5M4 16.5 12 21l8-4.5" />
-      </svg>
-    </span>
-  )
-}
-
 export function LandingPage() {
   return (
     <main className="min-h-svh overflow-hidden bg-[#e6e6e6] text-[#0d0d0d]">
       <header className="relative z-20 border-b border-[#2b2b2b]/[0.16] bg-[#e6e6e6]/95">
         <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
           <Link to="/" className="flex items-center gap-3" aria-label="AssetLoop home">
-            <BrandMark />
+            <AssetLoopBrand />
             <span className="text-[19px] font-semibold tracking-tight">assetloop<span className="text-[#0d0d0d]">.</span></span>
           </Link>
 
@@ -123,7 +113,7 @@ export function LandingPage() {
             <div className="overflow-hidden rounded-2xl border border-[#2b2b2b]/[0.16] bg-[#e6e6e6] shadow-[0_28px_80px_-36px_rgba(15,30,58,0.12)]">
               <div className="flex items-center justify-between border-b border-[#2b2b2b]/[0.16] px-5 py-4">
                 <div className="flex items-center gap-3">
-                  <BrandMark />
+                  <AssetLoopBrand />
                   <div>
                     <p className="text-sm font-semibold tracking-tight">Requirement overview</p>
                     <p className="text-xs text-[#2b2b2b]">Example event procurement</p>
@@ -247,7 +237,7 @@ export function LandingPage() {
 
       <footer className="border-t border-[#2b2b2b]/[0.16] bg-[#e6e6e6]">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 sm:px-8 md:flex-row md:items-center md:justify-between">
-          <Link to="/" className="flex items-center gap-3"><BrandMark /><span className="text-sm font-semibold tracking-tight">assetloop<span className="text-[#0d0d0d]">.</span></span></Link>
+          <Link to="/" className="flex items-center gap-3"><AssetLoopBrand /><span className="text-sm font-semibold tracking-tight">assetloop<span className="text-[#0d0d0d]">.</span></span></Link>
           <p className="text-xs text-[#2b2b2b]">Make every asset work harder.</p>
           <p className="text-xs text-[#2b2b2b]">© {new Date().getFullYear()} AssetLoop. Built for smarter resource utilization.</p>
         </div>
