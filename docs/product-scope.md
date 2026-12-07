@@ -168,7 +168,7 @@ If no suitable match exists, show which constraints prevented a match rather tha
 
 | Module | Intended responsibility | Current repository status |
 | --- | --- | --- |
-| Overview | KPIs, utilization summary, recent activity, sample listings | Initial UI implemented with demo data |
+| Overview | KPIs, utilization summary, recent activity, asset summaries | Workspace shell and truthful empty states; live data integration pending |
 | Marketplace | Browse, search, and filter RENT/SELL/REUSE listings | Placeholder route |
 | My Assets | Create, view, edit, and manage owned asset records | Placeholder route |
 | Bookings | View rental requests, confirmed bookings, and date ranges | Placeholder route |
@@ -235,8 +235,7 @@ Potential future revenue streams include a fee on completed rentals or sales, pa
 - React Router configuration and shared application shell.
 - Responsive desktop/mobile navigation.
 - Sapphire & Slate styling foundation.
-- Overview dashboard populated by local demonstration data.
-- Interactive dashboard-level period, activity, listing, search, notification, and preview controls.
+- Workspace overview with honest empty states and no seeded business records.
 - Supabase client configuration boundary and environment template.
 
 ### Not yet implemented
