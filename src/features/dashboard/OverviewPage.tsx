@@ -1,4 +1,4 @@
-import { ArrowRight, Info, Plus, Sparkles } from 'lucide-react'
+import { ArrowRight, Boxes, Info, Sparkles } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { AssetUtilizationChart } from '@/features/dashboard/components/AssetUtilizationChart'
@@ -51,8 +51,8 @@ export function OverviewPage() {
               className: 'h-10 bg-[#0d0d0d] text-[#e6e6e6] hover:bg-[#2b2b2b]',
             })}
           >
-            <Plus className="size-4" aria-hidden="true" />
-            Add asset
+            <Boxes className="size-4" aria-hidden="true" />
+            Manage assets
           </Link>
         </div>
       </section>
