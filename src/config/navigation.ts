@@ -17,7 +17,7 @@ export const APP_ROUTES: readonly AppRouteDefinition[] = [
   {
     id: 'overview',
     label: 'Overview',
-    path: '/',
+    path: '/app',
     description: 'Fleet utilization, idle capacity recovery, and workflow activity.',
     module: 'features/dashboard',
     group: 'operations',
@@ -26,7 +26,7 @@ export const APP_ROUTES: readonly AppRouteDefinition[] = [
   {
     id: 'marketplace',
     label: 'Marketplace',
-    path: '/marketplace',
+    path: '/app/marketplace',
     description: 'Browse verified B2B equipment listings across RENT, SELL, and REUSE.',
     module: 'features/marketplace',
     group: 'operations',
@@ -35,7 +35,7 @@ export const APP_ROUTES: readonly AppRouteDefinition[] = [
   {
     id: 'assets',
     label: 'My Assets',
-    path: '/assets',
+    path: '/app/assets',
     description: 'Manage owned inventory, availability windows, and listing visibility.',
     module: 'features/assets',
     group: 'operations',
@@ -44,7 +44,7 @@ export const APP_ROUTES: readonly AppRouteDefinition[] = [
   {
     id: 'bookings',
     label: 'Bookings',
-    path: '/bookings',
+    path: '/app/bookings',
     description: 'Track active rental reservations, handovers, and return schedules.',
     module: 'features/bookings',
     group: 'operations',
@@ -53,7 +53,7 @@ export const APP_ROUTES: readonly AppRouteDefinition[] = [
   {
     id: 'requests',
     label: 'Requests',
-    path: '/requests',
+    path: '/app/requests',
     description: 'Review inbound and outbound requests across RENT, SELL, and REUSE.',
     module: 'features/requests',
     group: 'operations',
@@ -63,7 +63,7 @@ export const APP_ROUTES: readonly AppRouteDefinition[] = [
   {
     id: 'smartmatch',
     label: 'SmartMatch',
-    path: '/smartmatch',
+    path: '/app/smartmatch',
     description: 'Automated matching between idle supply and operational demand.',
     module: 'features/matching',
     group: 'intelligence',
@@ -73,7 +73,7 @@ export const APP_ROUTES: readonly AppRouteDefinition[] = [
   {
     id: 'analytics',
     label: 'Analytics',
-    path: '/analytics',
+    path: '/app/analytics',
     description: 'Utilization efficiency, capital recovery, and circular reuse impact.',
     module: 'features/analytics',
     group: 'intelligence',
@@ -82,7 +82,7 @@ export const APP_ROUTES: readonly AppRouteDefinition[] = [
   {
     id: 'settings',
     label: 'Settings',
-    path: '/settings',
+    path: '/app/settings',
     description: 'Workspace preferences, member roles, and platform defaults.',
     module: 'app/settings',
     group: 'workspace',
@@ -98,6 +98,6 @@ export const NAVIGATION_GROUP_LABELS: Record<NavigationGroup, string> = {
 
 export function findRouteByPath(pathname: string): AppRouteDefinition | undefined {
   return APP_ROUTES.find((route) =>
-    route.path === '/' ? pathname === '/' : pathname.startsWith(route.path),
+    route.path === '/app' ? pathname === '/app' : pathname.startsWith(route.path),
   )
 }
