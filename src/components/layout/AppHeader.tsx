@@ -4,7 +4,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Plus,
+  Boxes,
   Search,
   Settings,
   X,
@@ -100,9 +100,9 @@ export function AppHeader({
         <div className="flex shrink-0 items-center gap-2">
           <div className="hidden sm:block">{searchField}</div>
           <Button type="button" size="sm" onClick={() => navigate('/app/assets')} className="h-9 gap-1.5 rounded-lg bg-[#0d0d0d] px-3 text-[#e6e6e6] hover:bg-[#2b2b2b]">
-            <Plus className="size-4" aria-hidden="true" />
-            <span className="hidden md:inline">Add asset</span>
-            <span className="md:hidden">Add</span>
+            <Boxes className="size-4" aria-hidden="true" />
+            <span className="hidden md:inline">My assets</span>
+            <span className="md:hidden">Assets</span>
           </Button>
           <Popover>
             <PopoverTrigger
