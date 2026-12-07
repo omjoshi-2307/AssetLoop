@@ -96,7 +96,7 @@ function SidebarNavItem({
         className={cn(
           'size-4 shrink-0',
           isActive
-            ? 'text-white'
+            ? 'text-[#334155]'
             : 'text-sidebar-foreground/70 group-hover:text-white',
         )}
         aria-hidden="true"
@@ -109,7 +109,7 @@ function SidebarNavItem({
               className={cn(
                 'rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums',
                 isActive
-                  ? 'bg-white/20 text-white'
+                  ? 'bg-white/50 text-[#334155]'
                   : 'bg-sidebar-accent text-sidebar-foreground/90',
               )}
             >
@@ -141,7 +141,7 @@ function SidebarNavItem({
         <TooltipContent side="right" sideOffset={8}>
           <span>{route.label}</span>
           {route.badge && (
-            <span className="ml-1 rounded bg-white/15 px-1.5 py-0.5 text-[10px]">
+            <span className="ml-1 rounded bg-white/60 px-1.5 py-0.5 text-[10px]">
               {route.badge}
             </span>
           )}
