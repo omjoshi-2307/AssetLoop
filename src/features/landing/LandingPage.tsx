@@ -109,7 +109,7 @@ export function LandingPage() {
 
           <div className="relative mx-auto w-full max-w-[590px]">
             <div className="absolute -inset-5 -z-10 rounded-[2rem] bg-[#2b2b2b]/[0.08] blur-3xl" />
-            <div className="overflow-hidden rounded-2xl border border-[#2b2b2b]/[0.16] bg-[#e6e6e6] shadow-[0_28px_80px_-36px_rgba(15,30,58,0.12)]">
+            <div className="overflow-hidden rounded-2xl border border-[#2b2b2b]/[0.16] bg-[#e6e6e6] shadow-[0_28px_80px_-36px_rgba(13,13,13,0.12)]">
               <div className="flex items-center justify-between border-b border-[#2b2b2b]/[0.16] px-5 py-4">
                 <div className="flex items-center gap-3">
                   <AssetLoopBrand compact />
@@ -182,7 +182,7 @@ export function LandingPage() {
             {utilizationPaths.map((path) => {
               const Icon = path.icon
               return (
-                <article key={path.number} className="group rounded-2xl border border-[#2b2b2b]/[0.16] bg-[#e6e6e6] p-6 transition-all duration-200 hover:-translate-y-1 hover:border-[#0d0d0d] hover:shadow-[0_16px_40px_-28px_rgba(15,30,58,0.16)] sm:p-7">
+                <article key={path.number} className="group rounded-2xl border border-[#2b2b2b]/[0.16] bg-[#e6e6e6] p-6 transition-all duration-200 hover:-translate-y-1 hover:border-[#0d0d0d] hover:shadow-[0_16px_40px_-28px_rgba(13,13,13,0.16)] sm:p-7">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold tabular-nums text-[#2b2b2b]">{path.number}</span>
                     <span className="flex size-10 items-center justify-center rounded-xl bg-[#2b2b2b]/[0.08] text-[#2b2b2b] transition-colors group-hover:bg-[#2b2b2b]/[0.08] group-hover:text-[#2b2b2b]"><Icon className="size-5" /></span>
