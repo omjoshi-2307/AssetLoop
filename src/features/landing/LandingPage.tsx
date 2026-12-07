@@ -61,7 +61,6 @@ export function LandingPage() {
         <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
           <Link to="/" className="flex items-center gap-3" aria-label="AssetLoop home">
             <AssetLoopBrand />
-            <span className="text-[19px] font-semibold tracking-tight">assetloop<span className="text-[#0d0d0d]">.</span></span>
           </Link>
 
           <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
@@ -237,7 +236,7 @@ export function LandingPage() {
 
       <footer className="border-t border-[#2b2b2b]/[0.16] bg-[#e6e6e6]">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 sm:px-8 md:flex-row md:items-center md:justify-between">
-          <Link to="/" className="flex items-center gap-3"><AssetLoopBrand /><span className="text-sm font-semibold tracking-tight">assetloop<span className="text-[#0d0d0d]">.</span></span></Link>
+          <Link to="/" className="flex items-center gap-3"><AssetLoopBrand /></Link>
           <p className="text-xs text-[#2b2b2b]">Make every asset work harder.</p>
           <p className="text-xs text-[#2b2b2b]">© {new Date().getFullYear()} AssetLoop. Built for smarter resource utilization.</p>
         </div>
