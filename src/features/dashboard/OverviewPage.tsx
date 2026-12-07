@@ -1,4 +1,4 @@
-import { ArrowRight, Info, Sparkles } from 'lucide-react'
+import { ArrowRight, Info, Plus, Sparkles } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { AssetUtilizationChart } from '@/features/dashboard/components/AssetUtilizationChart'
@@ -14,68 +14,82 @@ import {
 } from '@/features/dashboard/data/overviewDemoData'
 import type { RootOutletContext } from '@/types/navigation'
 
-/**
- * Primary AssetLoop Overview dashboard displaying demo fleet KPIs, utilization charts, activity, and recent listings.
- */
+/** AssetLoop workspace overview with concise metrics and operational shortcuts. */
 export function OverviewPage() {
   const { searchQuery, setSearchQuery } = useOutletContext<RootOutletContext>()
 
   return (
-    <div className="space-y-6">
-      {/* Demo Dataset Banner & Quick Navigation */}
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:px-5">
-        <div className="flex items-start gap-2.5 sm:items-center">
-          <Info
-            className="mt-0.5 size-4 shrink-0 text-primary sm:mt-0"
-            aria-hidden="true"
-          />
-          <p className="text-xs text-muted-foreground sm:text-sm">
-            <span className="font-semibold text-foreground">
-              Demo Workspace View:
-            </span>{' '}
-            Metrics and listings shown below use realistic frontend sample data
-            for Meridian Industrial Group.
+    <div className="space-y-7">
+      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="max-w-2xl">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2b2b2b]">
+            Workspace / Overview
+          </p>
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#0d0d0d] sm:text-3xl">
+            Workspace overview
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-[#2b2b2b]">
+            A clear view of your assets, active workflows and utilization.
           </p>
         </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/app/smartmatch"
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            className={buttonVariants({
+              variant: 'outline',
+              size: 'lg',
+              className: 'h-10 border-[#2b2b2b]/25 bg-transparent text-[#0d0d0d] hover:bg-[#2b2b2b]/10',
+            })}
           >
-            <Sparkles className="size-3.5 text-teal" aria-hidden="true" />
-            SmartMatch (4)
+            <Sparkles className="size-4" aria-hidden="true" />
+            SmartMatch
           </Link>
           <Link
-            to="/app/marketplace"
-            className={buttonVariants({ variant: 'default', size: 'sm' })}
+            to="/app/assets"
+            className={buttonVariants({
+              size: 'lg',
+              className: 'h-10 bg-[#0d0d0d] text-[#e6e6e6] hover:bg-[#2b2b2b]',
+            })}
           >
-            Explore Marketplace
-            <ArrowRight className="size-3.5" aria-hidden="true" />
+            <Plus className="size-4" aria-hidden="true" />
+            Add asset
           </Link>
         </div>
-      </div>
+      </section>
 
-      {/* KPI Metrics Row */}
+      <section className="flex flex-col justify-between gap-3 rounded-xl border border-[#2b2b2b]/20 bg-[#e6e6e6] px-4 py-3 sm:flex-row sm:items-center sm:px-5">
+        <div className="flex items-start gap-2.5">
+          <Info className="mt-0.5 size-4 shrink-0 text-[#2b2b2b]" aria-hidden="true" />
+          <p className="text-xs leading-5 text-[#2b2b2b] sm:text-sm">
+            <span className="font-semibold text-[#0d0d0d]">Preview workspace.</span>{' '}
+            Dashboard figures and records are illustrative sample data, not live business information.
+          </p>
+        </div>
+        <Link
+          to="/app/marketplace"
+          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[#0d0d0d] hover:underline"
+        >
+          Explore marketplace <ArrowRight className="size-3.5" aria-hidden="true" />
+        </Link>
+      </section>
+
       <KpiSummaryGrid items={DEMO_OVERVIEW_KPIS} />
 
-      {/* Utilization Visualization + Recent Activity */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <div className="xl:col-span-7">
+      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="min-w-0 xl:col-span-7">
           <AssetUtilizationChart
             seriesByRange={DEMO_UTILIZATION_SERIES}
             categories={DEMO_CATEGORY_UTILIZATION}
           />
         </div>
-        <div className="xl:col-span-5">
+        <div className="min-w-0 xl:col-span-5">
           <RecentActivityFeed
             items={DEMO_RECENT_ACTIVITY}
             searchQuery={searchQuery}
           />
         </div>
-      </div>
+      </section>
 
-      {/* Recent Asset Listings */}
       <RecentAssetListings
         listings={DEMO_RECENT_LISTINGS}
         searchQuery={searchQuery}
