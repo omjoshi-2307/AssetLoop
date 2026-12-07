@@ -58,7 +58,6 @@ export const APP_ROUTES: readonly AppRouteDefinition[] = [
     module: 'features/requests',
     group: 'operations',
     icon: Inbox,
-    badge: '19',
   },
   {
     id: 'smartmatch',
@@ -68,7 +67,6 @@ export const APP_ROUTES: readonly AppRouteDefinition[] = [
     module: 'features/matching',
     group: 'intelligence',
     icon: Sparkles,
-    badge: '4',
   },
   {
     id: 'analytics',
