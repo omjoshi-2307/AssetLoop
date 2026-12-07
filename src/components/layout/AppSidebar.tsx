@@ -78,7 +78,7 @@ function SidebarNavItem({
   collapsed: boolean
   onNavigate?: () => void
 }) {
-  const match = useMatch({ path: route.path, end: route.path === '/' })
+  const match = useMatch({ path: route.path, end: route.path === '/app' })
   const isActive = Boolean(match)
   const Icon = route.icon
 
@@ -210,12 +210,12 @@ function SidebarNavContent({
           {!collapsed && (
             <div className="min-w-0">
               <p className="truncate text-xs font-medium text-white">
-                Meridian Industrial
+                Your workspace
               </p>
               <div className="mt-0.5 flex items-center gap-1.5">
                 <span className="size-1.5 rounded-full bg-emerald-400" />
                 <span className="truncate text-[11px] text-sidebar-foreground/70">
-                  Demo Workspace
+                  Frontend preview
                 </span>
               </div>
             </div>
