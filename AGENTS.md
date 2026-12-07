@@ -41,7 +41,7 @@ Use \`package.json\` and \`package-lock.json\` as the source of truth for exact 
 - \`src/app/\` — application composition, providers, and route tree.
 - \`src/components/ui/\` — reusable shadcn/ui primitives.
 - \`src/components/layout/\` — shared application shell and route scaffolding.
-- \`src/features/dashboard/\` — implemented dashboard feature and its demo data.
+- `src/features/dashboard/` — workspace overview and honest empty states.
 - \`src/features/<domain>/\` — create a domain feature folder when its implementation begins (for example, marketplace, assets, bookings, requests, or matching).
 - \`src/config/\` — runtime environment and navigation configuration.
 - \`src/lib/\` — shared utilities and infrastructure clients.
@@ -64,7 +64,7 @@ Do not create empty feature directories just to imply that a module exists. Keep
 
 ## 6. UI and accessibility standards
 
-- Follow the existing Sapphire & Slate design tokens in \`src/styles/globals.css\`.
+- Follow the approved monochrome design tokens in `src/styles/globals.css`.
 - Prefer existing primitives in \`src/components/ui/\` before introducing a new control.
 - Add shadcn/ui primitives with the configured CLI when appropriate; inspect generated code and keep only what the feature needs.
 - Respect native HTML semantics. Do not override a button's native role with list, tab, or other unrelated roles.
