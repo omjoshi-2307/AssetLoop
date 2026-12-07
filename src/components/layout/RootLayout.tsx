@@ -5,7 +5,7 @@ import { AppSidebar } from '@/components/layout/AppSidebar'
 import type { RootOutletContext } from '@/types/navigation'
 
 /**
- * Responsive enterprise SaaS shell composing the Sapphire & Slate sidebar, header, and workspace content.
+ * Responsive AssetLoop workspace shell with consistent brand, navigation, and content layout.
  */
 export function RootLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -34,7 +34,7 @@ export function RootLayout() {
           onSearchChange={setSearchQuery}
         />
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-7 sm:px-6 lg:px-8 xl:px-10">
           <Outlet context={outletContext} />
         </main>
       </div>
