@@ -67,7 +67,7 @@ function BrandMark({ light = false }: { light?: boolean }) {
 export function LandingPage() {
   return (
     <main className="min-h-svh overflow-hidden bg-white text-[#0f1e3a]">
-      <header className="relative z-20 border-b border-[#1e2f4f]/[0.16]/80 bg-white/95">
+      <header className="relative z-20 border-b border-[#1e2f4f]/[0.16] bg-white/95">
         <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
           <Link to="/" className="flex items-center gap-3" aria-label="AssetLoop home">
             <BrandMark />
@@ -90,7 +90,7 @@ export function LandingPage() {
       </header>
 
       <section className="relative isolate">
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,#ffffff,#1e2f4f)]" />
+        <div className="pointer-events-none absolute inset-0 -z-10 bg-white" />
         <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-16 sm:px-8 sm:pt-24 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10 lg:pb-28 lg:pt-28">
           <div className="max-w-2xl">
             <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#1e2f4f]/[0.16] bg-[#1e2f4f]/[0.08] px-3 py-1.5 text-xs font-semibold tracking-wide text-[#1e2f4f]">
@@ -135,16 +135,16 @@ export function LandingPage() {
                 <div className="rounded-xl bg-[#0f1e3a] p-5 text-white">
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <p className="text-xs font-medium text-[#1e2f4f]">REQUESTING</p>
+                      <p className="text-xs font-medium text-white/80">REQUESTING</p>
                       <p className="mt-1 text-lg font-semibold tracking-tight">2-day technology event</p>
-                      <p className="mt-1 text-xs text-[#1e2f4f]">Illustrative requirement · Pune</p>
+                      <p className="mt-1 text-xs text-white/80">Illustrative requirement · Pune</p>
                     </div>
-                    <span className="rounded-lg bg-white/10 p-2.5"><Building2 className="size-5 text-[#0f1e3a]" /></span>
+                    <span className="rounded-lg bg-white/10 p-2.5"><Building2 className="size-5 text-white" /></span>
                   </div>
-                  <div className="mt-6 grid grid-cols-3 gap-2 border-t border-[#1e2f4f]/[0.16] pt-4">
-                    <div><p className="text-2xl font-semibold tracking-tight">40</p><p className="mt-1 text-[11px] text-[#1e2f4f]">Laptops</p></div>
-                    <div><p className="text-2xl font-semibold tracking-tight">05</p><p className="mt-1 text-[11px] text-[#1e2f4f]">Projectors</p></div>
-                    <div><p className="text-2xl font-semibold tracking-tight">40</p><p className="mt-1 text-[11px] text-[#1e2f4f]">Chairs</p></div>
+                  <div className="mt-6 grid grid-cols-3 gap-2 border-t border-white/20 pt-4">
+                    <div><p className="text-2xl font-semibold tracking-tight">40</p><p className="mt-1 text-[11px] text-white/80">Laptops</p></div>
+                    <div><p className="text-2xl font-semibold tracking-tight">05</p><p className="mt-1 text-[11px] text-white/80">Projectors</p></div>
+                    <div><p className="text-2xl font-semibold tracking-tight">40</p><p className="mt-1 text-[11px] text-white/80">Chairs</p></div>
                   </div>
                 </div>
 
