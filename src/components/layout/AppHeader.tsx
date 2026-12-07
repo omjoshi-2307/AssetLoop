@@ -173,7 +173,7 @@ export function AppHeader({
                 variant="outline"
                 className="hidden border-border bg-muted/60 text-[11px] font-medium text-muted-foreground sm:inline-flex"
               >
-                Demo Data
+                Preview
               </Badge>
             </div>
             <p className="hidden truncate text-xs text-muted-foreground md:block">
@@ -238,7 +238,7 @@ export function AppHeader({
                     Notifications
                   </PopoverTitle>
                   <p className="text-xs text-muted-foreground">
-                    Demo workflow updates
+                    Illustrative workflow updates
                   </p>
                 </div>
                 {unreadCount > 0 && (
@@ -314,7 +314,7 @@ export function AppHeader({
               </Avatar>
               <div className="hidden text-left md:block">
                 <p className="text-xs leading-none font-medium text-foreground">
-                  Elena Vance
+                  Workspace preview
                 </p>
                 <p className="mt-0.5 text-[11px] leading-none text-muted-foreground">
                   Fleet Ops Lead
@@ -336,23 +336,23 @@ export function AppHeader({
                     </Badge>
                   </div>
                   <p className="mt-0.5 text-[11px] font-normal text-muted-foreground">
-                    Meridian Industrial Group
+                    AssetLoop preview workspace
                   </p>
                 </DropdownMenuLabel>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => navigate('/settings')}>
+              <DropdownMenuItem onClick={() => navigate('/app/settings')}>
                 <Settings className="size-4" aria-hidden="true" />
                 Workspace Settings
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/smartmatch')}>
+              <DropdownMenuItem onClick={() => navigate('/app/smartmatch')}>
                 <Sparkles className="size-4" aria-hidden="true" />
                 SmartMatch Queue
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem disabled>
                 <UserCheck className="size-4" aria-hidden="true" />
-                Auth deferred (Demo mode)
+                Authentication configured next
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
