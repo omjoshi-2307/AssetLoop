@@ -235,9 +235,9 @@ export function LandingPage() {
           <div className="overflow-hidden rounded-2xl bg-[#0d0d0d] px-6 py-10 text-[#e6e6e6] sm:px-10 lg:px-14 lg:py-14">
             <div className="grid items-center gap-10 lg:grid-cols-[1fr_auto]">
               <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#e6e6e6]/15 bg-[#e6e6e6]/5 px-3 py-1.5 text-xs font-medium text-[#0d0d0d]"><Sparkles className="size-3.5" /> INTELLIGENT DISCOVERY</div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#e6e6e6]/15 bg-[#e6e6e6]/5 px-3 py-1.5 text-xs font-medium text-[#e6e6e6]"><Sparkles className="size-3.5" /> INTELLIGENT DISCOVERY</div>
                 <h2 className="mt-5 text-3xl leading-tight font-semibold tracking-[-0.04em] sm:text-4xl">The right resource, for the right requirement.</h2>
-                <p className="mt-4 max-w-xl text-sm leading-7 text-[#2b2b2b] sm:text-base">SmartMatch helps surface relevant assets by evaluating practical constraints such as category, quantity, location, budget and availability.</p>
+                <p className="mt-4 max-w-xl text-sm leading-7 text-[#e6e6e6]/80 sm:text-base">SmartMatch helps surface relevant assets by evaluating practical constraints such as category, quantity, location, budget and availability.</p>
               </div>
               <Link to="/app/smartmatch" className={buttonVariants({ size: 'lg', className: 'h-11 rounded-lg bg-[#e6e6e6] px-5 text-[#0d0d0d] hover:bg-[#2b2b2b]/[0.08]' })}>Explore SmartMatch <ArrowUpRight className="size-4" /></Link>
             </div>
