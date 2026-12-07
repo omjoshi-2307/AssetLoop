@@ -13,7 +13,3 @@ export interface AppRouteDefinition {
   readonly badge?: string
 }
 
-export interface RootOutletContext {
-  readonly searchQuery: string
-  readonly setSearchQuery: (query: string) => void
-}
