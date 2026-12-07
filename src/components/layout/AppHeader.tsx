@@ -128,8 +128,8 @@ export function AppHeader({
       onSearchChange('')
       return
     }
-    if (event.key === 'Enter' && location.pathname !== '/') {
-      navigate('/')
+    if (event.key === 'Enter' && location.pathname !== '/app') {
+      navigate('/app')
     }
   }
 
