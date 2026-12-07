@@ -59,7 +59,7 @@
 :root {
     /* AssetLoop unified palette: #8db4d6, #d6e6f2, #ffffff */
     --navy: #8db4d6;
-    --navy-foreground: #ffffff;
+    --navy-foreground: #334155;
     --teal: #8db4d6;
     --teal-foreground: #ffffff;
     --success: #8db4d6;
@@ -74,7 +74,7 @@
     --popover: #ffffff;
     --popover-foreground: #334155;
     --primary: #8db4d6;
-    --primary-foreground: #ffffff;
+    --primary-foreground: #334155;
     --secondary: #d6e6f2;
     --secondary-foreground: #334155;
     --muted: #d6e6f2;
@@ -97,7 +97,7 @@
     --sidebar: #ffffff;
     --sidebar-foreground: #526b80;
     --sidebar-primary: #8db4d6;
-    --sidebar-primary-foreground: #ffffff;
+    --sidebar-primary-foreground: #334155;
     --sidebar-accent: #d6e6f2;
     --sidebar-accent-foreground: #334155;
     --sidebar-border: #d6e6f2;
@@ -106,7 +106,7 @@
 .dark {
     /* Keep the same approved light palette in every appearance mode. */
     --navy: #8db4d6;
-    --navy-foreground: #ffffff;
+    --navy-foreground: #334155;
     --teal: #8db4d6;
     --teal-foreground: #ffffff;
     --success: #8db4d6;
@@ -120,7 +120,7 @@
     --popover: #ffffff;
     --popover-foreground: #334155;
     --primary: #8db4d6;
-    --primary-foreground: #ffffff;
+    --primary-foreground: #334155;
     --secondary: #d6e6f2;
     --secondary-foreground: #334155;
     --muted: #d6e6f2;
@@ -139,7 +139,7 @@
     --sidebar: #ffffff;
     --sidebar-foreground: #526b80;
     --sidebar-primary: #8db4d6;
-    --sidebar-primary-foreground: #ffffff;
+    --sidebar-primary-foreground: #334155;
     --sidebar-accent: #d6e6f2;
     --sidebar-accent-foreground: #334155;
     --sidebar-border: #d6e6f2;
