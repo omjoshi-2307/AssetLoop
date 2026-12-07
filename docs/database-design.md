@@ -1,6 +1,6 @@
 # AssetLoop — Database Schema & Security Design
 
-> **Status:** Proposed design for review (`docs/database-design.md`). No SQL migrations, database tables, or backend queries have been applied yet.  
+> **Status:** Reviewed database design specification. No SQL migrations, database tables, or backend queries have been applied yet.  
 > **Target Engine:** PostgreSQL 17 (Supabase)  
 > **Total Tables:** 16 normalized tables in `public` (referencing `auth.users`)  
 > **Related Docs:** [Product Scope](product-scope.md) · [Architecture](architecture.md)
@@ -85,7 +85,7 @@ Every `organization_members` row assigns one role (`owner`, `admin`, `manager`, 
 
 ### Transactional Last-Owner Protection
 An organization must never be left without at least one active `owner`.
-- **Database Enforcement:** A `BEFORE UPDATE OR DELETE` trigger on `public.organization_members` first acquires `SELECT id FROM public.organizations WHERE id = OLD.organization_id FOR UPDATE` so concurrent role changes or removals serialize. If `OLD.role = 'owner' AND OLD.status = 'active'` and the operation changes `role` away from `'owner'`, changes `status` away from `'active'`, or deletes the row, the trigger checks `EXISTS (SELECT 1 FROM public.organization_members WHERE organization_id = OLD.organization_id AND role = 'owner' AND status = 'active' AND id <> OLD.id)`. If false, it raises `LAST_ACTIVE_OWNER_REQUIRED`.
+- **Database Enforcement:** Membership identity is immutable: reject UPDATEs that change `organization_id` or `user_id`. A membership RPC locks the organization row before touching membership rows; all owner demotion, suspension, deletion, and replacement operations use this RPC. A defensive trigger rejects identity changes and prevents demoting, suspending, or deleting the last active owner. Direct browser writes to `organization_members` are revoked.
 - **Profile & Bootstrap Lifecycle:** An `AFTER INSERT ON auth.users` trigger (`handle_new_user`, narrowly scoped `SECURITY DEFINER` with `SET search_path = ''`) inserts a `public.profiles` row idempotently (`ON CONFLICT (id) DO NOTHING`). Organization creation runs through `POST /api/organizations`, which also upserts `profiles` if needed and creates `organizations` + the initial active `owner` membership row in one transaction.
 
 ---
@@ -233,6 +233,7 @@ Discoverable (`visibility = 'marketplace' AND status = 'active'`) or internal (`
 | `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 | **Table Constraints** | | `FOREIGN KEY (asset_id, organization_id) REFERENCES public.assets(id, organization_id) ON DELETE CASCADE` | Prevents org mismatch |
 | | | `UNIQUE (id, asset_id, organization_id, listing_path)` | Target for `requests` |
+| | | `UNIQUE (id, asset_id, organization_id)` | Target for inventory movement composite FK |
 | | | `CHECK ((status = 'closed' AND quantity_offered >= 0) OR (status <> 'closed' AND quantity_offered >= 1))` | Non-closed offers `>= 1` |
 | | | `CHECK (status = 'closed' OR min_order_quantity <= quantity_offered)` | |
 | | | `CHECK (available_until IS NULL OR available_from IS NULL OR available_until >= available_from)` | |
@@ -240,11 +241,11 @@ Discoverable (`visibility = 'marketplace' AND status = 'active'`) or internal (`
 | | | `CHECK ((listing_path = 'RENT' AND rate_amount IS NOT NULL AND rate_unit IN ('day', 'week', 'month')) OR (listing_path = 'SELL' AND rate_amount IS NOT NULL AND rate_unit IN ('unit_sale', 'lot_sale')) OR (listing_path = 'REUSE' AND rate_unit IN ('free_transfer', 'cost_recovery')))` | Path-specific rate/unit rules |
 
 #### Denormalized Listing Field Consistency Rules
-Because marketplace browsers cannot read private `organizations` or `assets` tables directly, `asset_listings` caches safe public display attributes (`owner_display_name`, `category_slug`, `condition_grade`, `specifications`, `public_city`, `public_region`, `public_country`). Consistency is enforced by PostgreSQL triggers (not left to application discipline alone):
-1. **`BEFORE INSERT OR UPDATE` on `asset_listings`:** Automatically populates `owner_display_name` from `organizations.name` and copies `category_slug`, `condition_grade`, `specifications`, `public_city`, `public_region`, `public_country` from `assets`. Rejects setting `status = 'active'` if `assets.operational_status <> 'active'` or `assets.condition_grade = 'needs_service'`.
-2. **`AFTER UPDATE OF name` on `organizations`:** Propagates the new organization name to `asset_listings.owner_display_name` for all rows matching `organization_id = NEW.id`.
-3. **`AFTER UPDATE` on `assets`:** Whenever `category_slug`, `condition_grade`, `specifications`, `location_city`, `location_region`, `location_country`, or `operational_status` changes, propagates mirrored fields to `asset_listings`, and automatically transitions `status = 'active'` listings to `status = 'paused'` if `operational_status <> 'active'` or `condition_grade = 'needs_service'`.
-4. **`listing_path` Immutability:** A `BEFORE UPDATE` trigger on `asset_listings` rejects changing `listing_path` or `asset_id` once any `requests` row references the listing.
+Because marketplace browsers cannot read private `organizations` or `assets` tables directly, `asset_listings` caches safe public display attributes (`owner_display_name`, `category_slug`, `condition_grade`, `specifications`, `public_city`, `public_region`, `public_country`). PostgreSQL triggers maintain these mirrors and reject invalid publication state; they do not acquire capacity locks or perform allocation accounting.
+1. **`BEFORE INSERT OR UPDATE` on `asset_listings`:** Populate `owner_display_name` from `organizations.name` and copy public mirrors from `assets`. Reject `status = 'active'` when the asset is not operationally active or its condition is `needs_service`.
+2. **`AFTER UPDATE OF name` on `organizations`:** Propagate the new organization name to listing mirrors.
+3. **`AFTER UPDATE` on `assets`:** Propagate changed public mirrors and pause active listings when the asset becomes ineligible for publication. Capacity-sensitive changes are performed only through the controlled RPC workflow.
+4. **`listing_path` / `asset_id` Immutability:** Reject changing either field once requests reference the listing. Before requests exist, changing `asset_id` is permitted only through the capacity RPC, which locks both old and new asset rows in ascending UUID order before locking the listing.
 
 #### `available_until` Date Semantics
 Both `available_from` and `available_until` represent **inclusive calendar dates**. Rental reservations and blocks use **half-open** date spans `[start_date, end_date)` (`start_date` inclusive, `end_date` exclusive). Therefore, a rental spanning `[start_date, end_date)` fits within a listing's availability window if and only if:
@@ -259,8 +260,9 @@ Immutable inventory ledger recording initial stock, manual stock adjustments, an
 | `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | |
 | `asset_id` | `uuid` | `NOT NULL` | |
 | `organization_id` | `uuid` | `NOT NULL` | Owner org |
-| `listing_id` | `uuid` | `REFERENCES public.asset_listings(id) ON DELETE SET NULL` | |
-| `request_id` | `uuid` | `REFERENCES public.requests(id) ON DELETE RESTRICT` | Non-null for `sale_completed` / `reuse_transferred` |
+| `listing_id` | `uuid` | | Required with `request_id` for completed SELL/REUSE transfers; composite FK added after `requests` exists |
+| `request_id` | `uuid` | | Non-null for `sale_completed` / `reuse_transferred`; composite FK added after `requests` exists |
+| `request_path` | `text` | | `SELL` or `REUSE` for transfer movements; NULL for manual adjustments |
 | `movement_type` | `text` | `NOT NULL CHECK (movement_type IN ('initial_stock', 'stock_increase', 'stock_decrease', 'sale_completed', 'reuse_transferred'))` | |
 | `quantity_delta` | `integer` | `NOT NULL CHECK (quantity_delta <> 0)` | Negative for reductions, positive for additions |
 | `balance_after` | `integer` | `NOT NULL CHECK (balance_after >= 0)` | Must match resulting `assets.total_quantity` |
@@ -269,7 +271,9 @@ Immutable inventory ledger recording initial stock, manual stock adjustments, an
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 | **Table Constraints** | | `FOREIGN KEY (asset_id, organization_id) REFERENCES public.assets(id, organization_id) ON DELETE RESTRICT` | |
 | | | `UNIQUE (request_id, movement_type)` | Prevents duplicate ledger deduction per request |
-| | | `CHECK ((movement_type IN ('sale_completed', 'reuse_transferred') AND quantity_delta < 0 AND request_id IS NOT NULL) OR (movement_type NOT IN ('sale_completed', 'reuse_transferred')))` | |
+| | | `CHECK ((movement_type IN ('sale_completed', 'reuse_transferred') AND quantity_delta < 0 AND request_id IS NOT NULL AND listing_id IS NOT NULL AND request_path = CASE movement_type WHEN 'sale_completed' THEN 'SELL' ELSE 'REUSE' END) OR (movement_type IN ('initial_stock', 'stock_increase', 'stock_decrease') AND request_id IS NULL AND listing_id IS NULL AND request_path IS NULL))` | |
+| | | `FOREIGN KEY (listing_id, asset_id, organization_id) REFERENCES public.asset_listings(id, asset_id, organization_id) ON DELETE RESTRICT` | Add matching `UNIQUE (id, asset_id, organization_id)` to `asset_listings` |
+| | | `FOREIGN KEY (request_id, listing_id, asset_id, organization_id, request_path) REFERENCES public.requests(id, listing_id, asset_id, owner_org_id, request_path) ON DELETE RESTRICT` | Add after `requests` exists; add matching unique key to `requests` | |
 
 ### 4.9 `requirements`
 Structured requirements submitted by businesses, startups, or event organizers.
@@ -361,6 +365,7 @@ Unified requester-to-owner workflow records across `RENT`, `SELL`, and `REUSE`.
 | `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 | **Table Constraints** | | `FOREIGN KEY (listing_id, asset_id, owner_org_id, request_path) REFERENCES public.asset_listings(id, asset_id, organization_id, listing_path) ON DELETE RESTRICT` | Enforces listing/asset/org/path match |
 | | | `UNIQUE (id, listing_id, asset_id, owner_org_id, requester_org_id, request_path, requested_quantity, start_date, end_date)` | Target for strict `bookings` FK |
+| | | `UNIQUE (id, listing_id, asset_id, owner_org_id, request_path)` | Target for inventory movement composite FK |
 | | | `CHECK ((request_path <> 'RENT' AND (start_date IS NULL OR end_date IS NULL OR end_date > start_date)) OR (request_path = 'RENT' AND start_date IS NOT NULL AND end_date IS NOT NULL AND end_date > start_date))` | |
 | | | `CHECK (request_path = 'REUSE' OR requester_org_id <> owner_org_id)` | Blocks self-rent/sell; allows internal reuse |
 | | | `CHECK ((status = 'completed' AND completed_at IS NOT NULL AND (request_path = 'RENT' OR transferred_quantity = requested_quantity)) OR (status <> 'completed' AND transferred_quantity = 0 AND completed_at IS NULL))` | Completion quantity invariant |
@@ -455,12 +460,13 @@ Organization/user notifications for workflow events.
 ## 5. Unified Inventory Accounting & Lifecycle Workflows (`RENT`, `SELL`, `REUSE`)
 
 ### 5.1 One Inventory Accounting Equation Across All Three Paths
-Every physical `assets` row has `total_quantity >= 0` units owned by `organization_id`. Active listings allocate portions of that physical pool:
+Every physical `assets` row has `total_quantity >= 0` units currently owned by `organization_id`. Active listings allocate disjoint portions of that physical pool:
 
-1. **Listing Allocation Cap (Database Trigger on `asset_listings` and `assets`):**
-   - `SUM(asset_listings.quantity_offered WHERE asset_id = A AND status = 'active') <= assets.total_quantity`
-   - Enforced inside a `BEFORE INSERT OR UPDATE` trigger on `asset_listings` (after acquiring `SELECT total_quantity FROM public.assets WHERE id = NEW.asset_id FOR UPDATE`) and a `BEFORE UPDATE OF total_quantity` trigger on `assets`.
-   - Pausing a listing (`status = 'paused'`) releases its allocation slice so those units can be re-allocated, provided no confirmed future rentals or approved pending transfers remain on it. Resuming a paused listing re-checks `SUM(active quantity_offered) <= assets.total_quantity`.
+1. **Listing Allocation Cap (controlled database RPC):**
+   - `SUM(asset_listings.quantity_offered WHERE asset_id = A AND status = 'active') <= assets.total_quantity`.
+   - Every write that changes an active listing allocation or `assets.total_quantity` runs through a transaction-scoped RPC. The RPC locks affected assets first (ascending UUID), then affected listings (ascending UUID), recalculates the aggregate, and rejects over-allocation.
+   - A row trigger must never acquire the asset lock: PostgreSQL has already locked the listing row before a row-level UPDATE trigger executes, which would invert the global lock order and risk deadlocks. Triggers may synchronize mirrors and perform non-locking validation only.
+   - Pausing releases an allocation only after the RPC verifies no future confirmed rental blocks or approved transfer holds would be orphaned. Resuming rechecks the aggregate under the same locks.
 
 2. **Rental Availability (`RENT`):**
    - A `RENT` listing has capacity `L.quantity_offered` and belongs to asset `A` (`A.total_quantity`).
@@ -473,11 +479,11 @@ Every physical `assets` row has `total_quantity >= 0` units owned by `organizati
    - **Approved (`status = 'approved'`):** Commits `requested_quantity` against the listing while handover/transfer is coordinated. Remaining offerable stock on `L` is:
      `available_transfer_qty = L.quantity_offered - SUM(requests.requested_quantity WHERE listing_id = L.id AND request_path IN ('SELL', 'REUSE') AND status = 'approved')`
      Approving a `SELL`/`REUSE` request requires `requested_quantity <= available_transfer_qty` AND ensures `A.total_quantity - new_committed_total >= peak_future_bookings_and_holds(A.id)`.
-   - **Completed (`status = 'completed'`):** Atomically executes in one `FOR UPDATE` transaction on `assets`, `asset_listings`, and `requests`:
-     1. Set `requests.status = 'completed'`, `transferred_quantity = requested_quantity`, `completed_at = now()`.
+   - **Completed (`status = 'completed'`):** Execute through `complete_transfer_request` in one transaction, locking `assets` → `asset_listings` → `requests`:
+     1. Revalidate the approved hold and ensure transferred quantity equals request quantity.
      2. Decrement `assets.total_quantity := assets.total_quantity - transferred_quantity`.
-     3. Decrement `asset_listings.quantity_offered := asset_listings.quantity_offered - transferred_quantity` (if `0`, set `status = 'closed'`; if `min_order_quantity > quantity_offered`, set `min_order_quantity = quantity_offered`).
-     4. Insert immutable ledger row into `inventory_movements` (`movement_type = 'sale_completed' | 'reuse_transferred'`, `quantity_delta = -transferred_quantity`, `balance_after = assets.total_quantity`).
+     3. Decrement `asset_listings.quantity_offered := asset_listings.quantity_offered - transferred_quantity`. If the result is `0`, close the listing and keep `min_order_quantity = 1`; never set it to `0`. If the result is positive but below the existing minimum, set the minimum to the new positive quantity.
+     4. Insert an immutable ledger row into `inventory_movements` with movement type and `request_path` matching the request, negative transfer delta, and `balance_after` equal to the locked asset's new quantity. Composite foreign keys bind it to the exact source listing, asset, owner organization, and request.
      5. Insert `asset_events` row and notify `requester_org_id`.
    - **Cancelled (`status = 'cancelled'`):** Cancelling an `approved` `SELL`/`REUSE` request prior to completion releases its committed quantity back to `L` with zero change to `assets.total_quantity`.
 
@@ -495,21 +501,23 @@ Enforced by a `BEFORE INSERT OR UPDATE` trigger (`enforce_request_workflow`) on 
 
 ## 6. Concurrency-Safe Rental & Transfer Locking
 
-All capacity-sensitive operations acquire locks in **strict deterministic order** (`requests` if updating a request → `assets FOR UPDATE` → `asset_listings FOR UPDATE`) inside a single PostgreSQL transaction so concurrent requests cannot deadlock or oversell:
+All capacity-sensitive operations use one global lock order in a single PostgreSQL transaction: affected `assets` rows (ascending UUID) → affected `asset_listings` rows (ascending UUID) → affected `requests` rows (ascending UUID) → `bookings` → `availability_blocks`. An unlocked lookup may discover parent IDs, but after locks are acquired the RPC rereads and revalidates all rows. Never lock a request first and then acquire its asset/listing locks.
+
+Capacity-changing listing writes, stock changes, transfer approvals/completions/cancellations, rental approvals, booking transitions, and maintenance/internal holds execute only through narrowly scoped PostgreSQL RPCs. RPCs derive the actor from `auth.uid()`, verify active membership and role, use `SET search_path = ''` with fully qualified object names, revoke EXECUTE from `PUBLIC`, and grant only the required authenticated execution. Vercel invokes these RPCs with the caller's verified user JWT; it must not bypass domain workflows with direct service-role table writes. Triggers are validators/mirror synchronizers, not lock managers.
 
 1. **Rental Approval (`approve_rental_request`):**
-   - Locks `requests` (`FOR UPDATE`), verifies `status = 'pending'` and `request_path = 'RENT'`.
-   - Locks `assets` (`FOR UPDATE`), locks `asset_listings` (`FOR UPDATE`), checks `assets.operational_status = 'active'`, `asset_listings.status = 'active'`, and `available_from`/`available_until` inclusive window bounds.
+   - Performs an unlocked lookup to discover parent IDs; locks asset, listing, then request; rereads and verifies `status = 'pending'` and `request_path = 'RENT'`.
+   - Checks asset operational state, listing active state, and inclusive availability-window bounds.
    - Computes peak simultaneous allocation across `[start_date, end_date)` using boundary-point sweep-line evaluation over active `availability_blocks` (`WHERE is_active = true AND date_span && daterange(start_date, end_date, '[)')`) — ensuring non-overlapping adjacent bookings (`[Dec 10, Dec 12)` and `[Dec 12, Dec 14)`) take `MAX`, not `SUM`.
    - Verifies both:
      - Listing-scoped booking peak + `requested_quantity` `<=` `asset_listings.quantity_offered`, AND
      - Asset-wide active block peak + approved `SELL`/`REUSE` transfer holds + `requested_quantity` `<=` `assets.total_quantity`.
-   - Atomically inserts `bookings` (`status = 'confirmed'`), inserts `availability_blocks` (`block_type = 'booking'`, `is_active = true`), updates `requests.status = 'approved'`, writes `asset_events`, and emits notification.
+   - In the same transaction, first performs the guarded `requests.status = 'approved'` transition, then inserts the `bookings` and `availability_blocks` rows, writes `asset_events`, and emits notification. This satisfies the booking insert guard requiring an approved parent request; any failure rolls back the whole transaction.
 2. **Booking State Sync & Trigger Enforcement:**
-   - A `BEFORE INSERT OR UPDATE` trigger on `bookings` verifies the parent `requests` row is `'approved'` (or `'completed'` when returning) and prevents modifying `reserved_quantity`, `start_date`, or `end_date` after confirmation.
-   - An `AFTER INSERT OR UPDATE` trigger on `bookings` keeps `availability_blocks.is_active` synchronized (`true` for `'confirmed'`/`'handed_over'`, `false` for `'returned'`/`'cancelled'`) and updates `requests.status` (`'completed'` on `'returned'`, `'cancelled'` on `'cancelled'`).
+   - Booking state changes are issued only by a transition RPC using the global lock order. A `BEFORE` trigger prevents changing request-bound quantity/date/party fields after creation and validates allowed status transitions.
+   - An `AFTER` trigger synchronizes the linked availability block and request status once. The transition RPC uses a transaction-local guard for the synchronized request update; triggers must not recursively invoke the RPC or update the originating row. Returning a booking completes its RENT request in the same transaction.
 3. **Maintenance Holds & Capacity Reductions:**
-   - Inserting a `'maintenance'` or `'internal_hold'` block into `availability_blocks`, or lowering `assets.total_quantity` / `asset_listings.quantity_offered`, acquires `assets FOR UPDATE` and verifies future confirmed bookings + approved transfer holds are never violated.
+   - Creation, resizing, and removal of maintenance/internal holds, asset stock reductions, listing quantity reductions, and listing pause/close operations use RPCs with the global lock order. Each checks current and future rental blocks and approved transfer commitments before commit.
 
 ---
 
@@ -548,26 +556,28 @@ In PostgreSQL, **SQL privileges (`GRANT` / `REVOKE`)** decide whether a database
 - `REVOKE ALL ON SCHEMA public` / default table revocations ensure new objects never inherit permissive `PUBLIC` defaults.
 
 ### 8.2 Anonymous vs. Authenticated Marketplace Discovery
-- **`anon` (unauthenticated visitors):** Read-only discovery of `asset_categories` and active marketplace listings (`asset_listings` where `status = 'active' AND visibility = 'marketplace'`, containing only curated public-safe columns: title, category, condition, city/region/country, `owner_display_name`, offered quantity, and terms). Zero access to `organizations`, `assets`, `asset_media`, `profiles`, `requests`, `bookings`, `availability_blocks`, `requirements`, `smartmatch_results`, `inventory_movements`, `asset_events`, or `notifications`.
+- **`anon` (unauthenticated visitors):** Read-only discovery of `asset_categories` and active marketplace listings. Revoke table-level `SELECT` on `asset_listings` and grant only this column allowlist: `id` (public opaque handle), `title`, `summary`, `category_slug`, `condition_grade`, `specifications`, `owner_display_name`, `public_city`, `public_region`, `public_country`, `visibility`, `status`, `quantity_offered`, `min_order_quantity`, `rate_amount`, `rate_unit`, `currency`, `min_rental_days`, `max_rental_days`, `delivery_mode`, `service_area`, `terms_notes`, `available_from`, `available_until`, and `published_at`. Never grant `asset_id`, `organization_id`, `created_by`, or private organization/asset fields. RLS restricts rows to active marketplace listings. Anonymous access to other business tables remains denied.
 - **`authenticated` (signed-in users):** All `anon` discovery capabilities, plus org-scoped operations governed by active `organization_members` RLS and column-level privileges. Checking date-range availability, running SmartMatch, creating/approving requests, and viewing private asset media go through authenticated endpoints/functions.
 
 ### 8.3 `GRANT` / `REVOKE` Matrix
 
+The migration must revoke table-level `SELECT` on `asset_listings` from `anon` before granting the allowlisted columns above; a table-level grant would expose every column. Revoke direct authenticated INSERT/UPDATE/DELETE on capacity-sensitive tables (`asset_listings`, `inventory_movements`, `requests`, `bookings`, `availability_blocks`) and on inventory/ownership columns of `assets`; expose only the required RPC EXECUTE privileges. `service_role` remains server-only and must use domain RPCs for capacity-changing operations.
+
 | Object | `anon` | `authenticated` | `service_role` (Vercel Server Functions Only) |
 | --- | --- | --- | --- |
 | `asset_categories` | `SELECT` | `SELECT` | `ALL` |
-| `asset_listings` | `SELECT` (RLS: active + marketplace only) | `SELECT`, `INSERT`, `UPDATE`, `DELETE` (RLS: owner `owner`/`admin`/`manager`) | `ALL` |
+| `asset_listings` | Column-level `SELECT` only (RLS: active + marketplace only) | `SELECT`; writes via capacity RPCs only | `ALL` |
 | `organizations` | **NONE** | `SELECT`, `UPDATE` (RLS: active members / `owner`+`admin`; `INSERT`/`DELETE` revoked — created via server API) | `ALL` |
 | `profiles` | **NONE** | `SELECT`, `INSERT`, `UPDATE` (RLS: `id = auth.uid()`) | `ALL` |
 | `organization_members` | **NONE** | `SELECT` (RLS: own row `user_id = auth.uid()`; org roster via server API) | `ALL` |
-| `assets` | **NONE** | `SELECT`, `INSERT`, `UPDATE`, `DELETE` (RLS: owner org roles) | `ALL` |
+| `assets` | **NONE** | `SELECT`; inventory quantity and ownership changes via RPC only | `ALL` |
 | `asset_media` | **NONE** | `SELECT`, `INSERT`, `UPDATE`, `DELETE` (RLS: owner org roles) | `ALL` |
-| `inventory_movements` | **NONE** | `SELECT` (RLS: owner org members; writes only via server/ledger triggers) | `ALL` |
+| `inventory_movements` | **NONE** | `SELECT` only; INSERT through controlled ledger RPCs, UPDATE/DELETE revoked | `ALL` |
 | `requirements` & `requirement_items` | **NONE** | `SELECT`, `INSERT`, `UPDATE`, `DELETE` (RLS: requester org roles) | `ALL` |
 | `smartmatch_results` | **NONE** | `SELECT` (RLS: requester org members; writes server-only) | `ALL` |
-| `requests` | **NONE** | `SELECT` (RLS: owner or requester org); `INSERT`/`UPDATE` preferred via Vercel server API | `ALL` |
-| `bookings` | **NONE** | `SELECT` (RLS: owner or requester org); mutations via server/atomic workflow | `ALL` |
-| `availability_blocks` | **NONE** | `SELECT`, `INSERT`, `UPDATE`, `DELETE` (RLS: owner org `owner`/`admin`/`manager` for holds only) | `ALL` |
+| `requests` | **NONE** | `SELECT`; INSERT and state transitions via authenticated RPCs | `ALL` |
+| `bookings` | **NONE** | `SELECT` only; mutations via transition RPCs | `ALL` |
+| `availability_blocks` | **NONE** | `SELECT` only; all mutations via capacity/booking RPCs | `ALL` |
 | `asset_events` | **NONE** | `SELECT` (RLS: owner org members; append-only server/trigger writes) | `ALL` |
 | `notifications` | **NONE** | `SELECT`, `UPDATE (read_at)` ONLY (`INSERT`/`DELETE`/full `UPDATE` revoked) | `ALL` |
 
@@ -617,11 +627,11 @@ For a `requirements` record and each child `requirement_items` row:
    - **Real Capacity Check:**
      - `RENT`: `available_qty = available_rent_qty(listing_id, start_date, end_date)` (accounting for active bookings, maintenance/internal holds, and pending transfer commitments).
      - `SELL` / `REUSE`: `available_qty = available_transfer_qty(listing_id)` (accounting for approved pending transfers and active rental/maintenance constraints).
-   - Candidate is ineligible if `available_qty <= 0`, `available_qty < min_order_quantity`, or price exceeds `item.max_unit_budget`.
+   - If `item.max_unit_budget` is present, listing currency must exactly equal the parent requirement currency. Currency mismatch is a failed eligibility constraint; no implicit FX conversion is performed. Candidate is ineligible if `available_qty <= 0`, `available_qty < min_order_quantity`, or a same-currency price exceeds `item.max_unit_budget`.
 2. **Deterministic Scoring (0–100):**
    - **Quantity Coverage (40 pts):** `40` if `available_qty >= remaining_needed`; proportional `40 * (available_qty / remaining_needed)` otherwise.
    - **Location Fit (25 pts):** Same city (`25`), same region (`15`), same country (`5`).
-   - **Budget Fit (20 pts):** Lower cost relative to `max_unit_budget` (or `REUSE` zero-capex transfer).
+   - **Budget Fit (20 pts):** Lower cost relative to `max_unit_budget` only after exact currency equality; a free `REUSE` transfer is zero-capex but still records an explicit currency. Currency-incompatible candidates are excluded before scoring.
    - **Condition & Verification (15 pts):** Condition grade score (`0–10`) plus verified org bonus (`5` only if `verification_status = 'verified'`).
 
 ### Partial SmartMatch Fulfillment Tracking
@@ -634,6 +644,28 @@ For bulk event requirements (e.g., `40 laptops`, `5 projectors`, `40 chairs`):
   - `remaining_qty = GREATEST(item.required_quantity - committed_qty, 0)`
 - The parent `requirements.status` transitions cleanly between `'open'` (0 committed), `'partially_fulfilled'` (some but not all items covered), and `'fulfilled'` (`committed_qty >= required_quantity` across every `requirement_item`).
 
+#### Inventory Ledger Enforcement & Migration Ordering
+- `inventory_movements` is append-only: install a `BEFORE UPDATE OR DELETE` trigger that raises an exception. Revoke UPDATE and DELETE from PUBLIC, anon, and authenticated; do not grant direct client INSERT. Only stock initialization, stock adjustment, and transfer-completion RPCs may insert ledger rows. Each RPC locks the asset first and changes `assets.total_quantity` plus the ledger in one transaction.
+- `balance_after` is the locked asset quantity after applying `quantity_delta`. The RPC verifies prior balance plus delta equals `balance_after`, rejects negative balances, and ensures the opening initial-stock movement plus subsequent deltas reconcile to the current asset quantity. Browser roles cannot update `assets.total_quantity` directly.
+- Because the ledger table precedes `requests` in the 16-table sequence, create it without the request FK initially. After `requests` and its composite unique key exist, add the listing and request composite foreign keys using ALTER TABLE. This ordering is intentional.
+
+#### Capacity RPC Contract and Global Lock Order
+- The only lock order is: affected `assets` rows ordered by UUID → affected `asset_listings` rows ordered by UUID → affected `requests` rows ordered by UUID → `bookings` → `availability_blocks`. Multi-asset/multi-listing workflows lock each set in deterministic UUID order.
+- An unlocked lookup may discover parent IDs. After taking locks in the global order, reread and revalidate every parent, state, owner, path, quantity, date, and status. Abort if the relationship changed between lookup and lock acquisition.
+- Capacity triggers must not acquire parent asset locks. PostgreSQL locks the target listing before a row-level UPDATE trigger runs; locking the asset inside that trigger reverses the global order and can deadlock. Triggers are limited to mirror synchronization, immutable-field checks, and defensive validation.
+- Revoke direct authenticated INSERT/UPDATE/DELETE on `asset_listings`, `inventory_movements`, `requests`, `bookings`, and `availability_blocks`; revoke writes to `assets.total_quantity` and ownership fields. Grant only the required RPC EXECUTE privileges. The Vercel service-role key is not permission to bypass domain RPCs.
+- Domain RPCs derive actor identity from `auth.uid()`, verify active membership and role in the database, use `SET search_path = ''` and fully qualified object names, revoke EXECUTE from PUBLIC, and grant only required authenticated execution. Vercel invokes them with the verified caller JWT; service-role credentials remain server-only for narrowly privileged reads/admin tasks.
+- Rental approval updates the request to approved under its guarded transition, then inserts the booking and availability block in the same transaction. This satisfies the booking insert guard without exposing an intermediate committed state. Booking transition triggers synchronize the request/block once and never recursively invoke RPCs.
+
+#### Membership Identity and Last-Owner Contract
+- Existing membership rows cannot change `organization_id` or `user_id`; reject such updates in a trigger and RPC. Joining another organization creates a separate membership row after invitation acceptance.
+- Membership RPCs lock the organization row before membership rows. All owner demotion, suspension, deletion, and replacement operations use this RPC. A defensive trigger confirms another active owner remains, preventing concurrent transactions from removing the last two owners.
+- Owner replacement is one transaction: activate the replacement owner, then demote/remove the previous owner. At least one active owner remains at every statement boundary.
+
+#### Marketplace Column and Currency Contract
+- Anonymous listing reads expose only the explicit column allowlist in Section 8. `asset_id`, `organization_id`, creator IDs, private contact/address data, and internal audit fields are never granted to anon.
+- Numeric budgets are comparable only when listing and requirement currencies match exactly. No implicit exchange-rate conversion is permitted in MVP. Currency mismatch is recorded as a failed constraint and the candidate is excluded before scoring.
+- When `quantity_offered` reaches zero after SELL/REUSE completion, close the listing and retain `min_order_quantity = 1`; the closed-listing check permits the minimum to exceed offered quantity. Never set minimum quantity to zero.
 ---
 
 ## 11. Features Intentionally Deferred from MVP
@@ -649,9 +681,9 @@ Consistent with [Product Scope](product-scope.md), the following are excluded fr
 
 ---
 
-## 12. Remaining Unresolved Design Decisions
+## 12. MVP Decisions (Resolved)
 
-1. **Unregistered-User Email Invitations:** Currently `organization_members.user_id` requires an existing `auth.users(id)`. Before implementing member invitations, confirm whether `POST /api/organizations/:id/invitations` will provision `auth.users` via Supabase Auth Admin `inviteUserByEmail` or whether a separate `organization_invitations` token table should be added for pre-signup email invites.
-2. **Receiving-Organization Inventory Creation on External `REUSE`:** Completed `REUSE` transfers decrement the source organization's `assets.total_quantity` via `inventory_movements`. Decide whether external `REUSE` completion should automatically create a draft `assets` record for `requester_org_id` or leave asset onboarding explicit for the receiving org.
-3. **Sub-Day (`hour`) Rental Granularity:** `asset_listings.rate_unit` intentionally restricts `RENT` units to `'day'`, `'week'`, and `'month'` to match `date`-based `[start_date, end_date)` bookings and `availability_blocks`. If hourly rentals are needed in MVP, `start_date`/`end_date` must switch to `timestamptz` with `tstzrange` overlap indexing.
-4. **Public (`anon`) vs. Authenticated-Only Marketplace Browsing:** The schema allows `anon` read-only browsing on active `visibility = 'marketplace'` listings while gating availability queries, SmartMatch, and requests to authenticated members. If the product requires login before viewing any B2B catalog, removing `anon` from `asset_listings` `SELECT` is a single-policy/grant change.
+1. **Pre-signup invitations:** Use Supabase Auth Admin `inviteUserByEmail` from the organization invitation endpoint after verifying an active owner/admin. Do not add a separate invitation-token table in MVP; add one later only if expiry, revocation, resend, and independent audit workflows require it.
+2. **External REUSE receiving inventory:** Do not create recipient inventory automatically. The receiving organization explicitly registers the received quantity as a new asset after handover confirmation, preserving independent stock ledgers and preventing unverified inventory creation.
+3. **Rental granularity:** Keep date-based rentals (`day`, `week`, `month`) for MVP. Hourly rentals are deferred and would require `timestamptz` boundaries and `tstzrange` availability semantics.
+4. **Marketplace browsing:** Keep anonymous read-only discovery of active marketplace listings using the strict column allowlist and RLS policy in Section 8. Gate availability details, SmartMatch, requests, and private organization data behind authenticated membership.
