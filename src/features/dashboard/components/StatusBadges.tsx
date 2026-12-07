@@ -3,9 +3,9 @@ import { cn } from '@/lib/utils'
 import type { AssetStatus, AssetWorkflow } from '@/features/dashboard/types'
 
 const WORKFLOW_STYLES: Record<AssetWorkflow, string> = {
-  RENT: 'border-blue-200 bg-blue-50 text-blue-700',
-  SELL: 'border-slate-300 bg-slate-100 text-navy',
-  REUSE: 'border-teal-200 bg-teal-50 text-teal',
+  RENT: 'border-[#8db4d6] bg-[#d6e6f2] text-[#334155]',
+  SELL: 'border-[#d6e6f2] bg-white text-[#334155]',
+  REUSE: 'border-[#8db4d6] bg-[#d6e6f2] text-[#334155]',
 }
 
 const STATUS_CONFIG: Record<
@@ -13,20 +13,20 @@ const STATUS_CONFIG: Record<
   { badgeClass: string; dotClass: string }
 > = {
   Available: {
-    badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    badgeClass: 'border-[#8db4d6] bg-[#d6e6f2] text-[#334155]',
     dotClass: 'bg-success',
   },
   Rented: {
-    badgeClass: 'border-blue-200 bg-blue-50 text-blue-700',
+    badgeClass: 'border-[#8db4d6] bg-[#d6e6f2] text-[#334155]',
     dotClass: 'bg-primary',
   },
   Pending: {
-    badgeClass: 'border-amber-200 bg-amber-50 text-amber-800',
+    badgeClass: 'border-[#d6e6f2] bg-white text-[#526b80]',
     dotClass: 'bg-warning',
   },
   Maintenance: {
-    badgeClass: 'border-slate-200 bg-slate-100 text-slate-700',
-    dotClass: 'bg-slate-500',
+    badgeClass: 'border-[#d6e6f2] bg-white text-[#526b80]',
+    dotClass: 'bg-primary',
   },
 }
 
