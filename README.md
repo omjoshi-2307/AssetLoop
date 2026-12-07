@@ -10,7 +10,7 @@ Instead of treating surplus equipment as a one-time classified listing, AssetLoo
 - **SELL** — recover capital from assets an organization no longer needs.
 - **REUSE** — extend useful asset life by redistributing surplus resources.
 
-The project is in active MVP development. The current repository contains the React application foundation and a responsive dashboard populated with demonstration data. Marketplace transactions, persistent storage, authentication, booking workflows, and SmartMatch are planned implementation work; they are not represented as completed features.
+The project is in active MVP development. The current repository contains the React application foundation, public landing page, and a workspace shell with honest empty states. The interface does not ship seeded business records or fabricated metrics. Marketplace transactions, persistent storage, authentication, booking workflows, and SmartMatch remain planned implementation work.
 
 ## The problem
 
@@ -62,13 +62,13 @@ The current codebase provides the application foundation and an initial dashboar
 
 - React 19, TypeScript, and Vite application setup.
 - React Router routes for the main application sections.
-- Responsive application shell with desktop sidebar and mobile navigation.
-- Sapphire & Slate design tokens using Tailwind CSS v4.
-- Overview dashboard with demonstration KPIs, utilization visualization, recent activity, and sample asset listings.
-- Interactive dashboard controls such as period filters, activity filters, listing filters, search, notifications, and listing preview.
+- Responsive application shell with brand-led top navigation, mobile navigation drawer, and shared footer.
+- Approved monochrome design system using Tailwind CSS v4.
+- Workspace overview with empty states for asset records, requests, bookings, and analytics.
+- Public landing page with a conceptual product workflow illustration rather than fabricated inventory or match results.
 - Supabase client configuration boundary and environment-variable template for future integration.
 
-**Current limitations:** dashboard data is local demonstration data. There is no production authentication, database persistence, live marketplace, booking engine, SmartMatch implementation, payment processing, or logistics integration yet. Placeholder routes are clearly identified in the application.
+**Current limitations:** there is no production authentication, database persistence, live marketplace, booking engine, SmartMatch implementation, payment processing, or logistics integration yet. Dashboard sections remain empty until real backend data is connected. Placeholder routes are clearly identified in the application.
 
 ## Technology stack
 
@@ -83,7 +83,7 @@ The current codebase provides the application foundation and an initial dashboar
 | Backend integration (planned) | Supabase Auth, PostgreSQL, and Storage |
 | Deployment target | Vercel |
 
-The repository currently contains frontend code and a Supabase integration boundary. A live backend project is not required to run the current dashboard.
+The repository currently contains frontend code and a Supabase integration boundary. The workspace intentionally shows no business records until a real backend connection is implemented.
 
 ## Getting started
 
@@ -115,7 +115,7 @@ npm run build
 
 ### Environment configuration
 
-The current dashboard can run with demonstration data without Supabase credentials.
+The current workspace shell can run without Supabase credentials; it does not seed or display business records.
 
 For future Supabase integration, copy \`.env.example\` to \`.env.local\` and provide the browser-safe project URL and publishable/anon key:
 
@@ -136,7 +136,7 @@ src/
 │   └── ui/              # Reusable shadcn/ui primitives
 ├── config/              # Environment and navigation configuration
 ├── features/
-│   └── dashboard/       # Overview dashboard and demo data
+│   └── dashboard/       # Workspace overview and empty states
 ├── lib/                 # Shared utilities and Supabase client boundary
 ├── styles/              # Global styles and design tokens
 ├── types/               # Shared TypeScript types
@@ -150,13 +150,13 @@ Feature directories are added as their functionality is implemented; planned mod
 
 ## Design direction
 
-AssetLoop uses the **Sapphire & Slate** design system: a restrained enterprise interface with a navy navigation foundation, clear blue actions, teal accents for reuse and matching, neutral surfaces, and accessible contrast.
+AssetLoop uses an approved monochrome design system: primary black (#0d0d0d), secondary charcoal (#2b2b2b), and light surface (#e6e6e6), with accessible contrast and restrained component styling.
 
 The goal is to make operational information easy to scan. Visual polish should support the workflows rather than substitute for working functionality.
 
 ## Roadmap
 
-1. **Foundation and dashboard** — completed in the current repository baseline.
+1. **Foundation and workspace shell** — completed in the current repository baseline; live business data is not connected.
 2. **Documentation and product alignment** — clarify the business use cases, scope, and engineering conventions.
 3. **Asset management and marketplace** — create and manage listings and support meaningful search and filters.
 4. **Requirements and SmartMatch** — capture bulk needs and rank eligible assets using deterministic matching rules.
