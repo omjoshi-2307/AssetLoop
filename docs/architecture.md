@@ -34,7 +34,6 @@ src/
 │   ├── layout/
 │   │   ├── AppHeader.tsx
 │   │   ├── AppFooter.tsx
-│   │   ├── AppSidebar.tsx
 │   │   ├── RootLayout.tsx
 │   │   └── RoutePlaceholder.tsx
 │   └── ui/                   # shadcn/ui primitives
@@ -43,7 +42,6 @@ src/
 │   └── navigation.ts
 ├── features/
 │   └── dashboard/
-│       ├── OverviewPage.tsx
 │       └── OverviewPage.tsx
 ├── lib/
 │   ├── supabase/
@@ -64,7 +62,7 @@ Feature folders are introduced when implementation begins. The architecture docu
 - \`src/app/App.tsx\` composes the application-level providers and router.
 - \`src/app/router.tsx\` defines the React Router route tree.
 - \`src/components/layout/RootLayout.tsx\` provides the shared top-navigation shell, content canvas, and footer.
-- \`src/components/layout/AppHeader.tsx\` provides the brand masthead, responsive primary navigation, overview filtering, and notification empty state.
+- \`src/components/layout/AppHeader.tsx\` provides the brand masthead, responsive primary navigation, and an honest notification connection state.
 - \`src/components/layout/AppFooter.tsx\` provides the consistent workspace footer.
 - \`src/components/layout/RoutePlaceholder.tsx\` provides honest module empty states until domain workflows are implemented.
 - \`src/config/navigation.ts\` stores shared route and navigation metadata.
@@ -118,7 +116,7 @@ Use strong text/surface contrast, clear focus states, semantic navigation, and r
 - \`.env.example\` documents the expected variable names.
 - A local \`.env.local\` file is ignored by Git and must never be committed.
 
-The current application can run its dashboard without Supabase credentials. No production project connection should be assumed.
+The current workspace shell can run without Supabase credentials and does not seed business records. No production project connection should be assumed.
 
 **Security:** every \`VITE_*\` value is exposed to the browser. Only a publishable/anon key belongs there. Never put a service-role key, database password, or other privileged secret in frontend code.
 
