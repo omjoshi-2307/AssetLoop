@@ -135,7 +135,7 @@ export function AssetUtilizationChart({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span
-                  className="size-2.5 rounded-xs bg-slate-200"
+                  className="size-2.5 rounded-xs bg-[#d6e6f2]"
                   aria-hidden="true"
                 />
                 Idle / Ready ({focusedPoint.idlePct}%)
@@ -177,7 +177,7 @@ export function AssetUtilizationChart({
                   >
                     {totalActive}%
                   </span>
-                  <div className="flex h-32 w-full max-w-11 flex-col justify-end overflow-hidden rounded-md bg-slate-200">
+                  <div className="flex h-32 w-full max-w-11 flex-col justify-end overflow-hidden rounded-md bg-[#d6e6f2]">
                     <div
                       className="w-full bg-teal transition-all duration-300"
                       style={{ height: `${point.reusePct}%` }}
@@ -228,7 +228,7 @@ export function AssetUtilizationChart({
                   </span>
                 </div>
 
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-[#d6e6f2]">
                   <div
                     className={cn(
                       'h-full rounded-full transition-all duration-300',
