@@ -55,8 +55,8 @@ export function AppHeader({
         value={searchQuery}
         onChange={(event) => onSearchChange(event.target.value)}
         onKeyDown={handleSearchKeyDown}
-        placeholder="Search this workspace"
-        aria-label="Search workspace"
+        placeholder="Filter dashboard data"
+        aria-label="Filter dashboard data"
         className="h-9 border-border bg-[#e6e6e6] pl-9 pr-9 text-sm placeholder:text-[#2b2b2b]/70"
       />
       {searchQuery && (
