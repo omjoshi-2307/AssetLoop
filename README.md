@@ -1,75 +1,178 @@
-# React + TypeScript + Vite
+# AssetLoop
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+> **Don't let valuable business assets sit idle. Put them back to work.**
 
-Currently, two official plugins are available:
+AssetLoop is a business asset utilization and recovery ecosystem designed to connect organizations with underused equipment to startups, businesses, and event organizers that need affordable access to it.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Instead of treating surplus equipment as a one-time classified listing, AssetLoop is being built around three practical asset lifecycle paths:
 
-## React Compiler
+- **RENT** — earn recurring value from equipment that is available temporarily.
+- **SELL** — recover capital from assets an organization no longer needs.
+- **REUSE** — extend useful asset life by redistributing surplus resources.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The project is in active MVP development. The current repository contains the React application foundation and a responsive dashboard populated with demonstration data. Marketplace transactions, persistent storage, authentication, booking workflows, and SmartMatch are planned implementation work; they are not represented as completed features.
 
-## Expanding the ESLint configuration
+## The problem
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Organizations often have equipment that is idle between projects or events: laptops, monitors, projectors, chairs, tools, lab equipment, and other infrastructure. At the same time, startups, training institutes, coworking spaces, and event organizers may need the same resources for a short period but cannot justify buying them.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+This creates two avoidable outcomes:
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+1. Useful assets remain unused and lose value while occupying space.
+2. People who need temporary or affordable access may purchase new equipment or miss opportunities because supply is difficult to discover.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+General classified marketplaces are not designed around the operational details of business asset utilization: bulk requirements, date-based availability, owner approvals, equipment condition, and rental handover/return workflows.
 
-```
+## The AssetLoop approach
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+AssetLoop brings asset owners and requesters into one B2B-oriented workflow.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+**Example:** An event organizer needs 40 laptops, 5 projectors, and 40 chairs for a two-day hackathon. Rather than contacting suppliers one by one, the organizer should be able to submit a structured requirement. AssetLoop's planned SmartMatch engine will identify relevant listings using category, quantity, location, budget, and availability, then help the requester send booking or enquiry requests to suitable owners.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Who uses AssetLoop?
 
-```
+- **Asset owners:** Businesses, institutions, and organizations with equipment or infrastructure to rent, sell, or redistribute.
+- **Requesters:** Startups, small businesses, project teams, and institutions looking for affordable resources.
+- **Event organizers:** Hackathons, conferences, workshops, training programs, and temporary venues with time-bound, often bulk, equipment needs.
+
+An organization may act as both an owner and a requester.
+
+### Three utilization paths
+
+| Path | Owner's goal | Requester's outcome |
+| --- | --- | --- |
+| RENT | Generate income while retaining ownership | Access equipment for a defined period |
+| SELL | Recover value from surplus assets | Acquire equipment through a purchase enquiry |
+| REUSE | Extend the useful life of available resources | Obtain suitable resources through redistribution |
+
+## Product workflow (target MVP)
+
+1. **List assets** — an owner records equipment, quantity, condition, location, intended use, and relevant terms.
+2. **Submit a requirement** — a requester describes the asset categories, quantities, dates, location, and budget needed.
+3. **Find matches** — SmartMatch ranks eligible supply using transparent, rule-based criteria.
+4. **Send a request** — the requester contacts the owner through a structured rental, purchase, or reuse request.
+5. **Review and approve** — the owner accepts or declines the request.
+6. **Confirm and track** — the system records the confirmed status and updates availability where applicable.
+
+This is the intended product journey, not a claim that every step is already available in the current build.
+
+## Current implementation
+
+The current codebase provides the application foundation and an initial dashboard experience:
+
+- React 19, TypeScript, and Vite application setup.
+- React Router routes for the main application sections.
+- Responsive application shell with desktop sidebar and mobile navigation.
+- Sapphire & Slate design tokens using Tailwind CSS v4.
+- Overview dashboard with demonstration KPIs, utilization visualization, recent activity, and sample asset listings.
+- Interactive dashboard controls such as period filters, activity filters, listing filters, search, notifications, and listing preview.
+- Supabase client configuration boundary and environment-variable template for future integration.
+
+**Current limitations:** dashboard data is local demonstration data. There is no production authentication, database persistence, live marketplace, booking engine, SmartMatch implementation, payment processing, or logistics integration yet. Placeholder routes are clearly identified in the application.
+
+## Technology stack
+
+| Area | Technology |
+| --- | --- |
+| Frontend | React 19 + TypeScript |
+| Build tooling | Vite 8 |
+| Styling | Tailwind CSS v4 |
+| UI components | shadcn/ui with Base UI primitives |
+| Routing | React Router 7 |
+| Icons | Lucide React |
+| Backend integration (planned) | Supabase Auth, PostgreSQL, and Storage |
+| Deployment target | Vercel |
+
+The repository currently contains frontend code and a Supabase integration boundary. A live backend project is not required to run the current dashboard.
+
+## Getting started
+
+### Prerequisites
+
+- Node.js 22 or later
+- npm
+
+### Install dependencies
+
+\`\`\`bash
+npm install
+\`\`\`
+
+### Start the development server
+
+\`\`\`bash
+npm run dev
+\`\`\`
+
+Vite prints the local development URL in the terminal (normally \`http://localhost:5173\`).
+
+### Run checks
+
+\`\`\`bash
+npm run lint
+npm run build
+\`\`\`
+
+### Environment configuration
+
+The current dashboard can run with demonstration data without Supabase credentials.
+
+For future Supabase integration, copy \`.env.example\` to \`.env.local\` and provide the browser-safe project URL and publishable/anon key:
+
+\`\`\`env
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+\`\`\`
+
+Never put a Supabase service-role key, database password, or other private secret in a \`VITE_*\` variable or frontend source. Vite exposes \`VITE_*\` values to the browser.
+
+## Repository structure
+
+\`\`\`text
+src/
+├── app/                 # Application composition, providers, and router
+├── components/
+│   ├── layout/          # Shared application shell
+│   └── ui/              # Reusable shadcn/ui primitives
+├── config/              # Environment and navigation configuration
+├── features/
+│   └── dashboard/       # Overview dashboard and demo data
+├── lib/                 # Shared utilities and Supabase client boundary
+├── styles/              # Global styles and design tokens
+├── types/               # Shared TypeScript types
+└── main.tsx             # Browser entry point
+docs/
+├── architecture.md      # Current architecture and planned backend design
+└── product-scope.md     # Product requirements, MVP scope, and roadmap
+\`\`\`
+
+Feature directories are added as their functionality is implemented; planned modules are not pre-created as empty folders.
+
+## Design direction
+
+AssetLoop uses the **Sapphire & Slate** design system: a restrained enterprise interface with a navy navigation foundation, clear blue actions, teal accents for reuse and matching, neutral surfaces, and accessible contrast.
+
+The goal is to make operational information easy to scan. Visual polish should support the workflows rather than substitute for working functionality.
+
+## Roadmap
+
+1. **Foundation and dashboard** — completed in the current repository baseline.
+2. **Documentation and product alignment** — clarify the business use cases, scope, and engineering conventions.
+3. **Asset management and marketplace** — create and manage listings and support meaningful search and filters.
+4. **Requirements and SmartMatch** — capture bulk needs and rank eligible assets using deterministic matching rules.
+5. **Requests and bookings** — implement owner decisions, date/quantity availability checks, and booking status transitions.
+6. **Persistence and reliability** — connect Supabase, add authorization and Row Level Security, and establish automated tests.
+
+The sequence may be adjusted as implementation and validation reveal dependencies.
+
+## Security and data handling
+
+- Do not commit local environment files or credentials.
+- Treat all browser-provided data as untrusted and validate it before use.
+- Enforce organization-level access in the backend with PostgreSQL Row Level Security; frontend route checks are not an authorization boundary.
+- Do not claim that a business, owner, or asset is verified unless a real verification process exists.
+
+## Project status
+
+AssetLoop is an actively developed MVP. The repository is the source of truth for implemented functionality; the product scope and roadmap describe intended capabilities that are still being built.
+

@@ -1,93 +1,232 @@
-# AssetLoop — Frontend Architecture
+# AssetLoop — Architecture
 
-## 1. Architecture Overview
+## 1. Purpose and status
 
-AssetLoop is a client-side Single Page Application (SPA) built with React 19, TypeScript 6, Vite 8, Tailwind CSS v4, and `shadcn/ui`. The codebase is structured to support incremental delivery of independent B2B asset lifecycle modules while maintaining centralized routing, typed configuration, and a unified visual system.
+This document separates the architecture that exists in the repository today from the target architecture for the MVP.
 
-```
+AssetLoop is currently a React single-page application with a responsive dashboard and local demonstration data. Supabase is prepared as an integration boundary, but the repository does not yet contain a connected production backend, authentication flow, database schema, or transactional marketplace workflows.
+
+## 2. Current technology stack
+
+| Layer | Technology | Current use |
+| --- | --- | --- |
+| UI runtime | React 19 | Component-based application |
+| Language | TypeScript 6 | Application and component types |
+| Build/dev server | Vite 8 | Development and production build |
+| Styling | Tailwind CSS v4 | Utility styling and theme tokens |
+| UI primitives | shadcn/ui + Base UI | Shared accessible UI building blocks |
+| Routing | React Router 7 | Client-side route configuration |
+| Icons | Lucide React | Interface iconography |
+| Backend SDK | Supabase JS | Client boundary prepared; not yet connected |
+
+The versions above describe the package manifest at the time this document was updated. The lockfile is the reproducible dependency reference.
+
+## 3. Current source layout
+
+\`\`\`text
 src/
 ├── app/
-│   ├── App.tsx                  # Root component composing providers and RouterProvider
-│   ├── router.tsx               # Central React Router configuration
+│   ├── App.tsx
+│   ├── router.tsx
 │   └── providers/
-│       └── AppProviders.tsx     # Top-level context providers boundary
+│       └── AppProviders.tsx
 ├── components/
-│   ├── ui/                      # shadcn/ui primitives (Base UI + CVA + Tailwind v4)
-│   └── layout/                  # Shell and structural layout components
-├── features/                    # Domain-sliced feature modules (added per implementation phase)
+│   ├── layout/
+│   │   ├── AppHeader.tsx
+│   │   ├── AppSidebar.tsx
+│   │   ├── RootLayout.tsx
+│   │   └── RoutePlaceholder.tsx
+│   └── ui/                   # shadcn/ui primitives
 ├── config/
-│   ├── env.ts                   # Typed VITE_* environment configuration
-│   └── navigation.ts            # Central route metadata and navigation entries
+│   ├── env.ts
+│   └── navigation.ts
+├── features/
+│   └── dashboard/
+│       ├── OverviewPage.tsx
+│       ├── types.ts
+│       ├── data/
+│       │   └── overviewDemoData.ts
+│       └── components/
 ├── lib/
-│   ├── utils.ts                 # Classname merge helper (`cn`)
-│   └── supabase/
-│       └── client.ts            # Lazy Supabase client placeholder
-├── types/
-│   └── navigation.ts            # Shared navigation and route types
+│   ├── supabase/
+│   │   └── client.ts
+│   └── utils.ts
 ├── styles/
-│   └── globals.css              # Tailwind v4 entry, theme variables, base layer
-└── main.tsx                     # Application DOM bootstrap
-```
+│   └── globals.css
+├── types/
+│   └── navigation.ts
+└── main.tsx
+\`\`\`
 
-## 2. Feature Organization
+Feature folders are introduced when implementation begins. The architecture document may describe planned modules, but empty placeholder directories should not be added solely to make the tree look complete.
 
-Feature code is organized vertically under `src/features/` by business capability so UI, hooks, API queries, validation schemas, and feature-local types stay cohesive:
+## 4. Application composition and routing
 
-| Feature Folder | Responsibility |
+- \`src/main.tsx\` bootstraps the React application.
+- \`src/app/App.tsx\` composes the application-level providers and router.
+- \`src/app/router.tsx\` defines the React Router route tree.
+- \`src/components/layout/RootLayout.tsx\` provides the shared shell and renders child routes through the router outlet.
+- \`src/components/layout/AppSidebar.tsx\` provides primary navigation, including the responsive mobile navigation experience.
+- \`src/components/layout/AppHeader.tsx\` provides the route-aware header and dashboard-level controls.
+- \`src/config/navigation.ts\` stores shared route and navigation metadata.
+
+### Current routes
+
+| Path | Current page |
 | --- | --- |
-| `features/auth/` | Authentication views, session context integration, organization onboarding |
-| `features/dashboard/` | Overview KPIs, utilization summary, recovery highlights |
-| `features/marketplace/` | Searchable B2B catalog for RENT, SELL, and REUSE listings |
-| `features/assets/` | Owned asset inventory, availability windows, listing management |
-| `features/bookings/` | Rental reservations, booking lifecycle states, handover/return logs |
-| `features/requests/` | Inbound/outbound inquiries and workflow approvals across RENT/SELL/REUSE |
-| `features/matching/` | SmartMatch recommendations pairing idle supply with open demand |
-| `features/analytics/` | Utilization rates, revenue/cost recovery, and circular reuse metrics |
+| \`/\` | Overview dashboard |
+| \`/marketplace\` | Placeholder |
+| \`/assets\` | Placeholder |
+| \`/bookings\` | Placeholder |
+| \`/requests\` | Placeholder |
+| \`/smartmatch\` | Placeholder |
+| \`/analytics\` | Placeholder |
+| \`/settings\` | Placeholder |
+| \`*\` | Not-found fallback |
 
-Shared cross-feature components belong in `src/components/`, shared utilities and backend clients belong in `src/lib/`, and shared domain contracts belong in `src/types/`. Folders under `src/features/` are created as each module is built to avoid dead stubs.
+The route placeholders are navigation scaffolding, not implemented business modules. Replace a placeholder only when the corresponding feature has a real page and meaningful behavior.
 
-## 3. Routing Approach
+## 5. Current dashboard data flow
 
-Routing uses `react-router-dom` v7 (`createBrowserRouter` + `RouterProvider`) defined centrally in `src/app/router.tsx`:
+The overview page imports demonstration records from \`src/features/dashboard/data/overviewDemoData.ts\`. Dashboard components derive and display KPI summaries, utilization visualization, recent activity, and sample asset listings from that local data.
 
-- **Metadata-Driven Navigation:** `src/config/navigation.ts` defines the canonical list of top-level navigation routes (`APP_ROUTES`), preventing drift between sidebar/header navigation and route registration.
-- **Root Layout Shell:** All primary routes render inside `RootLayout` (`src/components/layout/RootLayout.tsx`) via `<Outlet />`.
-- **Phase 1 Placeholder Routes:**
-  - `/` — Overview
-  - `/marketplace` — Marketplace
-  - `/assets` — My Assets
-  - `/bookings` — Bookings
-  - `/requests` — Requests
-  - `/smartmatch` — SmartMatch
-  - `/analytics` — Analytics
-  - `/settings` — Settings
-  - `*` — Fallback Not Found handler
+Current behavior is client-side:
+- Dashboard period controls change the displayed utilization view.
+- Activity and listing controls filter demonstration records.
+- Header search filters the dashboard's available sample data; it is not a global marketplace search.
+- Notifications and listing previews are UI interactions, not server-backed notifications or transactions.
 
-As feature modules are implemented, route entries in `src/app/router.tsx` will swap `RoutePlaceholder` for lazy-loaded or direct feature page components, with protected route wrappers introduced alongside Supabase authentication.
+There are no current marketplace API requests or persistent mutations. Demo values must be clearly treated as sample data and must not be presented as live business metrics.
 
-## 4. Design System — Sapphire & Slate
+## 6. Design system — Sapphire & Slate
 
-Phase 1 initializes `shadcn/ui` (`base-nova`, `neutral` base color) in `src/styles/globals.css` as a clean baseline. The next UI implementation phase will apply AssetLoop's **Sapphire & Slate** design system on top of those CSS variables and `@theme inline` tokens:
+Design tokens are defined in \`src/styles/globals.css\` and exposed to Tailwind CSS v4 through the theme configuration.
 
-| Token | Hex Value | Intended Role |
+| Token | Value | Usage |
 | --- | --- | --- |
-| Navy | `#101B33` | Dark navigation surfaces, high-contrast headers, executive emphasis |
-| Primary Blue | `#2563EB` | Primary actions, active navigation states, interactive focus |
-| Teal | `#0F766E` | Circular reuse indicators, SmartMatch & recovery accents |
-| Background | `#F8FAFC` | Application canvas background |
-| Border | `#E2E8F0` | Card dividers, table strokes, input boundaries |
-| Secondary Text | `#64748B` | Supporting metadata, muted labels, table captions |
-| Success | `#16A34A` | Available assets, approved bookings, positive recovery metrics |
-| Warning | `#F59E0B` | Pending requests, maintenance holds, expiring windows |
+| Navy | \`#101B33\` | Navigation and strong structural surfaces |
+| Primary blue | \`#2563EB\` | Primary actions and active states |
+| Teal | \`#0F766E\` | Reuse and matching accents |
+| Canvas | \`#F8FAFC\` | Main application background |
+| Border | \`#E2E8F0\` | Dividers and control boundaries |
+| Muted text | \`#64748B\` | Supporting information |
+| Success | \`#16A34A\` | Positive or available states |
+| Warning | \`#F59E0B\` | Pending or attention states |
 
-Keeping these tokens centralized in `src/styles/globals.css` ensures all `shadcn/ui` primitives and Tailwind utility classes (`bg-primary`, `border-border`, `text-muted-foreground`, etc.) inherit the brand theme automatically.
+Use the semantic CSS variables and existing UI primitives instead of scattering arbitrary color values. Keep layouts responsive, keyboard-accessible, and readable at mobile widths.
 
-## 5. Planned Supabase Integration
+## 7. Environment and Supabase boundary
 
-Backend services will integrate through `@supabase/supabase-js`:
+- \`src/config/env.ts\` reads the browser-safe \`VITE_SUPABASE_URL\` and \`VITE_SUPABASE_ANON_KEY\` settings.
+- \`src/lib/supabase/client.ts\` creates a Supabase client only when the required values are present.
+- \`.env.example\` documents the expected variable names.
+- A local \`.env.local\` file is ignored by Git and must never be committed.
 
-1. **Client Initialization:** `src/lib/supabase/client.ts` reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` via `src/config/env.ts`. Until credentials are provided in `.env.local`, `isSupabaseConfigured()` returns `false` and `supabase` remains `null` so local UI development never fails or connects unexpectedly.
-2. **Authentication & Multi-Tenancy:** Supabase Auth will manage user sessions, mapped to organization workspaces and role-based memberships enforced via PostgreSQL Row Level Security (RLS).
-3. **Database & Workflows:** Core tables will model organizations, assets, availability windows, marketplace listings (`RENT`, `SELL`, `REUSE`), requests, bookings, and recovery transactions.
-4. **Storage:** Supabase Storage buckets will store asset photography, inspection sheets, and handover documentation behind signed URLs or RLS-scoped policies.
-5. **Matching & Automation:** SmartMatch scoring and state transition notifications can leverage PostgreSQL functions / Supabase Edge Functions without leaking privileged keys to the client.
+The current application can run its dashboard without Supabase credentials. No production project connection should be assumed.
+
+**Security:** every \`VITE_*\` value is exposed to the browser. Only a publishable/anon key belongs there. Never put a service-role key, database password, or other privileged secret in frontend code.
+
+## 8. Target MVP architecture
+
+The following is a proposed implementation direction, not a description of existing services.
+
+\`\`\`text
+React + TypeScript client
+        |
+        | Supabase client (publishable/anon key)
+        v
+Supabase Auth
+        |
+        v
+PostgreSQL + Row Level Security
+        |
+        +---- Asset and listing records
+        +---- Organization membership and roles
+        +---- Requirements and requests
+        +---- Availability and bookings
+        +---- Transaction/workflow status
+        |
+        +---- Supabase Storage (asset images/documents)
+\`\`\`
+
+### Suggested domain entities
+
+| Entity | Purpose |
+| --- | --- |
+| organizations | Business or institution workspace |
+| profiles | User profile associated with an authenticated account |
+| organization_members | Membership and role within an organization |
+| assets | Physical asset identity and owner organization |
+| asset_listings | RENT, SELL, or REUSE offer details |
+| availability_blocks | Unavailable periods, maintenance, and confirmed reservations |
+| requirements | Requester's structured need, including multiple item lines |
+| requirement_items | Category, quantity, specification, and requested terms per line |
+| requests | Owner-facing enquiry or action request |
+| bookings | Approved rental reservation and lifecycle status |
+| asset_events | Optional audit trail for status, handover, and return changes |
+
+This is a conceptual model. Final table design, constraints, indexes, and migrations must be reviewed before implementation.
+
+## 9. SmartMatch service design
+
+Start with a deterministic matching function that can be unit-tested independently of the UI and database.
+
+### Matching pipeline
+
+1. Validate the requirement and normalize categories, dates, location, and budget.
+2. Retrieve candidate listings that are active and relevant to the requested utilization path.
+3. Apply hard eligibility constraints such as category/specification, condition, and minimum quantity.
+4. For rentals, calculate availability for the entire requested date range, accounting for overlapping reservations and holds.
+5. Evaluate location and budget suitability.
+6. Rank eligible candidates using a documented score.
+7. Return match reasons and unmet constraints with each result.
+
+Do not use an AI label for deterministic filtering. If AI-assisted parsing is added later, parsed fields must be validated and passed through the same eligibility checks.
+
+### Bulk requirement behavior
+
+A requirement may contain several line items, such as laptops, projectors, and chairs. The first implementation should clearly show eligible listings per line item. If supply is aggregated across multiple owners, the result must expose each owner's contribution and must revalidate each reservation independently.
+
+## 10. Booking integrity and concurrency
+
+Rental availability is a business-critical invariant.
+
+- A client-side availability check is only advisory.
+- The backend must re-check available quantity when a request is approved.
+- The reservation operation must be atomic to prevent two approvals from allocating the same units.
+- Date intervals should use one documented convention consistently (prefer start-inclusive, end-exclusive intervals for overlap calculations).
+- Pending requests must not be treated as confirmed reservations unless an explicit expiring hold mechanism is implemented.
+- Booking state transitions must be validated server-side.
+
+An implementation may use a PostgreSQL transaction and suitable locking or a database function to enforce quantity constraints. The exact mechanism must be chosen and tested when the schema is designed.
+
+## 11. Authorization and data protection
+
+When Supabase persistence is introduced:
+
+- Enable Row Level Security on every organization-scoped table.
+- Derive access from authenticated identity and organization membership.
+- Restrict asset and listing mutations to authorized owner-organization members.
+- Restrict request and booking visibility to the relevant requester and owner organizations.
+- Validate input on the server/database boundary; client-side validation improves usability but is not a security control.
+- Use Storage policies for asset images and documents.
+- Never expose privileged keys in browser code.
+- Avoid trusting organization IDs or role claims supplied by the client without verifying membership.
+
+RLS policies and authorization tests are release requirements for multi-organization data.
+
+## 12. Engineering quality gates
+
+For each implementation task:
+
+1. Inspect the relevant code and current route/data contracts before editing.
+2. Keep domain logic separate from presentation components.
+3. Use TypeScript types for domain entities and workflow states.
+4. Validate user inputs and handle loading, empty, error, and success states.
+5. Preserve keyboard access, focus visibility, and responsive behavior.
+6. Add tests for business rules, especially availability, quantities, matching, authorization, and state transitions.
+7. Run \`npm run lint\` and \`npm run build\`.
+8. Verify affected routes and interactions in a browser.
+9. Update documentation when implementation status or architecture changes.
+
+Do not mark a feature complete because a page renders. Completion requires working behavior and validation against its acceptance criteria.
