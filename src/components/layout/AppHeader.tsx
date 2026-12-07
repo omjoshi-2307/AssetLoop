@@ -107,10 +107,10 @@ export function AppHeader() {
             <PopoverContent align="end" className="w-72 border-[#2b2b2b]/15 bg-[#e6e6e6] text-[#0d0d0d]">
               <PopoverHeader>
                 <PopoverTitle className="text-sm">Notifications</PopoverTitle>
-                <p className="text-xs text-[#2b2b2b]">Workspace updates</p>
+                <p className="text-xs text-[#2b2b2b]">Not connected yet</p>
               </PopoverHeader>
               <div className="py-6 text-center text-sm text-[#2b2b2b]">
-                No notifications yet.
+                Notifications will appear here when request and booking workflows are connected.
               </div>
             </PopoverContent>
           </Popover>
@@ -118,8 +118,8 @@ export function AppHeader() {
             to="/app/assets"
             className="inline-flex h-10 items-center rounded-md bg-[#0d0d0d] px-4 text-sm font-semibold text-[#e6e6e6] transition-colors hover:bg-[#2b2b2b]"
           >
-            <span className="hidden sm:inline">Add an asset</span>
-            <span className="sm:hidden">Add</span>
+            <span className="hidden sm:inline">Assets</span>
+            <span className="sm:hidden">Assets</span>
           </Link>
         </div>
       </div>
