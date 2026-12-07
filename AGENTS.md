@@ -17,12 +17,12 @@ Read [docs/product-scope.md](docs/product-scope.md) for the product requirements
 The repository currently contains:
 - React 19 + TypeScript + Vite application foundation.
 - React Router configuration and responsive shared application shell.
-- Tailwind CSS v4 and Sapphire & Slate design tokens.
-- Initial Overview dashboard with local demonstration data and client-side interactions.
+- Tailwind CSS v4 and approved monochrome design tokens.
+- Workspace overview with truthful empty states; no seeded business records or simulated metrics.
 - Placeholder routes for Marketplace, My Assets, Bookings, Requests, SmartMatch, Analytics, and Settings.
 - Supabase client configuration boundary, but no connected production backend or persistent workflows.
 
-Do not describe placeholder routes, demonstration data, or planned integrations as completed functionality. Update the documentation when a feature is implemented and verified.
+Do not introduce fabricated business records, sample KPIs, simulated activity, fake notifications, or mock search results. Do not describe placeholder routes or planned integrations as completed functionality. Update the documentation when a feature is implemented and verified.
 
 ## 3. Technology stack
 
