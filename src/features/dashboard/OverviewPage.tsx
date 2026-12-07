@@ -1,5 +1,4 @@
 import {
-  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   Boxes,
