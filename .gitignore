@@ -23,6 +23,10 @@ dist-ssr/
 .env.*.local
 !.env.example
 
+# Supabase CLI Local Temp State
+supabase/.temp/
+supabase/.branches/
+
 # OS & Editor Temporary Files
 .DS_Store
 Thumbs.db

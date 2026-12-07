@@ -1,12 +1,26 @@
 interface AppEnv {
   readonly supabaseUrl: string
-  readonly supabaseAnonKey: string
+  readonly supabasePublishableKey: string
+}
+
+function readPublicEnv(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
 }
 
 /**
- * Typed access to public client-side environment variables exposed by Vite.
+ * Typed access to browser-safe public environment variables exposed by Vite.
+ * Never place server-side secrets (such as SUPABASE_SECRET_KEY) here.
  */
 export const env: AppEnv = {
-  supabaseUrl: import.meta.env.VITE_SUPABASE_URL ?? '',
-  supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY ?? '',
+  supabaseUrl: readPublicEnv(import.meta.env.VITE_SUPABASE_URL),
+  supabasePublishableKey: readPublicEnv(
+    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+  ),
+}
+
+/**
+ * Reports whether the public Supabase frontend variables are present.
+ */
+export function isSupabaseConfigured(): boolean {
+  return Boolean(env.supabaseUrl && env.supabasePublishableKey)
 }

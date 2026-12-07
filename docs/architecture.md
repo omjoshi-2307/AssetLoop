@@ -117,8 +117,8 @@ Use the semantic CSS variables and existing UI primitives instead of scattering 
 
 ## 7. Environment and Supabase boundary
 
-- \`src/config/env.ts\` reads the browser-safe \`VITE_SUPABASE_URL\` and \`VITE_SUPABASE_ANON_KEY\` settings.
-- \`src/lib/supabase/client.ts\` creates a Supabase client only when the required values are present.
+- \`src/config/env.ts\` reads the browser-safe \`VITE_SUPABASE_URL\` and \`VITE_SUPABASE_PUBLISHABLE_KEY\` settings.
+- \`src/lib/supabase/client.ts\` validates those environment variables and exports the reusable Supabase client instance (throwing a clear developer-friendly error if missing).
 - \`.env.example\` documents the expected variable names.
 - A local \`.env.local\` file is ignored by Git and must never be committed.
 
@@ -133,7 +133,7 @@ The following is a proposed implementation direction, not a description of exist
 \`\`\`text
 React + TypeScript client
         |
-        | Supabase client (publishable/anon key)
+        | Supabase client (publishable key)
         v
 Supabase Auth
         |

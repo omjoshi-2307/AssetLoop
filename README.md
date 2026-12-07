@@ -121,7 +121,7 @@ For future Supabase integration, copy \`.env.example\` to \`.env.local\` and pro
 
 \`\`\`env
 VITE_SUPABASE_URL=
-VITE_SUPABASE_ANON_KEY=
+VITE_SUPABASE_PUBLISHABLE_KEY=
 \`\`\`
 
 Never put a Supabase service-role key, database password, or other private secret in a \`VITE_*\` variable or frontend source. Vite exposes \`VITE_*\` values to the browser.
