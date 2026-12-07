@@ -51,7 +51,7 @@ function PageHeading({
   )
 }
 
-function SectionHeading({ title, description, action }: { title: string; description?: string; action?: React.ReactNode }) {
+function SectionHeading({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
@@ -63,7 +63,7 @@ function SectionHeading({ title, description, action }: { title: string; descrip
   )
 }
 
-function ActionLink({ to, children }: { to: string; children: React.ReactNode }) {
+function ActionLink({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Link to={to} className="inline-flex h-10 items-center gap-2 rounded-md bg-[#0d0d0d] px-4 text-xs font-semibold text-[#e6e6e6] transition-colors hover:bg-[#2b2b2b]">
       {children}<ArrowUpRight className="size-3.5" aria-hidden="true" />
@@ -71,7 +71,7 @@ function ActionLink({ to, children }: { to: string; children: React.ReactNode })
   )
 }
 
-function QuietLink({ to, children }: { to: string; children: React.ReactNode }) {
+function QuietLink({ to, children }: { to: string; children: ReactNode }) {
   return <Link to={to} className="inline-flex h-9 items-center gap-2 border border-[#2b2b2b]/25 px-3 text-xs font-semibold text-[#0d0d0d] hover:bg-[#2b2b2b]/[0.06]">{children}</Link>
 }
 
@@ -112,7 +112,7 @@ function EmptyState({
   )
 }
 
-function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
+function FilterField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#2b2b2b]">
       {label}
