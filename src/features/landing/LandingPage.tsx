@@ -7,7 +7,6 @@ import {
   CircleDot,
   Clock3,
   Layers3,
-  Search,
   ShieldCheck,
   Sparkles,
   Truck,
