@@ -28,9 +28,6 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-const ink = '#0d0d0d'
-const charcoal = '#2b2b2b'
-
 function PageHeading({
   eyebrow,
   title,
