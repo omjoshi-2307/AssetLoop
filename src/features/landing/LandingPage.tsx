@@ -3,15 +3,13 @@ import {
   ArrowUpRight,
   Boxes,
   Building2,
-  Check,
   CircleDot,
   Clock3,
-  Layers3,
   Menu,
+  Recycle,
   ShieldCheck,
   Sparkles,
   Wallet,
-  Recycle,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
@@ -50,11 +48,6 @@ const steps = [
   { number: '04', title: 'Move work forward', description: 'Send a request, agree on the terms and coordinate directly.' },
 ]
 
-const sampleAssets = [
-  { name: 'Business laptops', meta: 'IT equipment · Bulk availability', quantity: '40 units', mode: 'RENT' },
-  { name: 'Portable projectors', meta: 'Event equipment · Short term', quantity: '5 units', mode: 'RENT' },
-  { name: 'Conference seating', meta: 'Event furniture · Surplus stock', quantity: '40 units', mode: 'REUSE' },
-]
 
 export function LandingPage() {
   return (
@@ -128,64 +121,55 @@ export function LandingPage() {
 
           <div className="relative mx-auto w-full max-w-[590px]">
             <div className="absolute -inset-5 -z-10 rounded-[2rem] bg-[#2b2b2b]/[0.08] blur-3xl" />
-            <div className="overflow-hidden rounded-2xl border border-[#2b2b2b]/[0.16] bg-[#e6e6e6] shadow-[0_28px_80px_-36px_rgba(13,13,13,0.12)]">
-              <div className="flex items-center justify-between border-b border-[#2b2b2b]/[0.16] px-5 py-4">
+            <div className="border border-[#2b2b2b]/[0.16] bg-[#e6e6e6] p-5 shadow-[0_28px_80px_-36px_rgba(13,13,13,0.12)] sm:p-7">
+              <div className="flex items-center justify-between gap-3 border-b border-[#2b2b2b]/[0.16] pb-5">
                 <div className="flex items-center gap-3">
                   <AssetLoopBrand compact />
                   <div>
-                    <p className="text-sm font-semibold tracking-tight">Requirement overview</p>
-                    <p className="text-xs text-[#2b2b2b]">Example event procurement</p>
+                    <p className="text-sm font-semibold tracking-tight">The AssetLoop ecosystem</p>
+                    <p className="text-xs text-[#2b2b2b]">One connected asset lifecycle</p>
                   </div>
                 </div>
-                <span className="rounded-full border border-[#2b2b2b]/[0.16] bg-[#2b2b2b]/[0.08] px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[#2b2b2b]">MATCH READY</span>
+                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#2b2b2b]">RENT · SELL · REUSE</span>
               </div>
-              <div className="p-5 sm:p-6">
-                <div className="rounded-xl bg-[#0d0d0d] p-5 text-[#e6e6e6]">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-xs font-medium text-[#e6e6e6]/80">REQUESTING</p>
-                      <p className="mt-1 text-lg font-semibold tracking-tight">2-day technology event</p>
-                      <p className="mt-1 text-xs text-[#e6e6e6]/80">Illustrative requirement · Pune</p>
-                    </div>
-                    <span className="rounded-lg bg-[#e6e6e6]/10 p-2.5"><Building2 className="size-5 text-[#e6e6e6]" /></span>
-                  </div>
-                  <div className="mt-6 grid grid-cols-3 gap-2 border-t border-[#e6e6e6]/20 pt-4">
-                    <div><p className="text-2xl font-semibold tracking-tight">40</p><p className="mt-1 text-[11px] text-[#e6e6e6]/80">Laptops</p></div>
-                    <div><p className="text-2xl font-semibold tracking-tight">05</p><p className="mt-1 text-[11px] text-[#e6e6e6]/80">Projectors</p></div>
-                    <div><p className="text-2xl font-semibold tracking-tight">40</p><p className="mt-1 text-[11px] text-[#e6e6e6]/80">Chairs</p></div>
-                  </div>
-                </div>
 
-                <div className="my-5 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-[#2b2b2b]/[0.08]" />
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.16em] text-[#2b2b2b]"><Sparkles className="size-3.5" /> SMARTMATCH</span>
-                  <div className="h-px flex-1 bg-[#2b2b2b]/[0.08]" />
+              <div className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+                <div className="border border-[#2b2b2b]/[0.16] p-4">
+                  <Building2 className="size-5 text-[#0d0d0d]" aria-hidden="true" />
+                  <p className="mt-3 text-sm font-semibold text-[#0d0d0d]">Asset owners</p>
+                  <p className="mt-1 text-xs leading-5 text-[#2b2b2b]">Make available equipment and infrastructure.</p>
                 </div>
+                <div className="flex justify-center text-[#2b2b2b]">
+                  <ArrowRight className="size-5 rotate-90 sm:rotate-0" aria-hidden="true" />
+                </div>
+                <div className="border border-[#2b2b2b]/[0.16] p-4">
+                  <Boxes className="size-5 text-[#0d0d0d]" aria-hidden="true" />
+                  <p className="mt-3 text-sm font-semibold text-[#0d0d0d]">Requesters</p>
+                  <p className="mt-1 text-xs leading-5 text-[#2b2b2b]">Describe business and event resource needs.</p>
+                </div>
+              </div>
 
-                <div className="space-y-3">
-                  {sampleAssets.map((asset) => (
-                    <div key={asset.name} className="flex items-center gap-3 rounded-xl border border-[#2b2b2b]/[0.16] p-3">
-                      <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-lg', 'bg-[#2b2b2b]/[0.08] text-[#2b2b2b]')}>
-                        {asset.mode === 'REUSE' ? <Layers3 className="size-5" /> : <Boxes className="size-5" />}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-[#0d0d0d]">{asset.name}</p>
-                        <p className="mt-0.5 truncate text-xs text-[#2b2b2b]">{asset.meta}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-xs font-semibold text-[#0d0d0d]">{asset.quantity}</p>
-                        <p className={cn('mt-1 text-[9px] font-bold tracking-wider', 'text-[#2b2b2b]')}>{asset.mode}</p>
-                      </div>
-                    </div>
+              <div className="my-5 flex items-center gap-3">
+                <div className="h-px flex-1 bg-[#2b2b2b]/[0.12]" />
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.16em] text-[#2b2b2b]"><Sparkles className="size-3.5" aria-hidden="true" /> SMARTMATCH</span>
+                <div className="h-px flex-1 bg-[#2b2b2b]/[0.12]" />
+              </div>
+
+              <div className="bg-[#0d0d0d] p-4 text-[#e6e6e6] sm:p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#e6e6e6]/75">Matching considerations</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {['Category', 'Quantity', 'Location', 'Budget', 'Availability'].map((item) => (
+                    <span key={item} className="border border-[#e6e6e6]/25 px-3 py-1.5 text-xs text-[#e6e6e6]">{item}</span>
                   ))}
                 </div>
-                <div className="mt-5 flex items-center justify-between rounded-lg bg-[#2b2b2b]/[0.08] px-4 py-3">
-                  <div className="flex items-center gap-2 text-xs font-medium text-[#0d0d0d]"><Check className="size-4" /> Relevant supply surfaced</div>
-                  <span className="text-[11px] font-semibold text-[#2b2b2b]">Illustrative preview</span>
-                </div>
+              </div>
+
+              <div className="mt-5 flex items-start gap-3 border-t border-[#2b2b2b]/[0.16] pt-4">
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#0d0d0d]" aria-hidden="true" />
+                <p className="text-xs leading-5 text-[#2b2b2b]">A structured way to connect available resources with real requirements — without inventing supply or availability.</p>
               </div>
             </div>
-            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[#2b2b2b]"><CircleDot className="size-3" /> A clearer path from idle capacity to useful work</div>
+            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[#2b2b2b]"><CircleDot className="size-3" aria-hidden="true" /> A clearer path from idle capacity to useful work</div>
           </div>
         </div>
       </section>
