@@ -40,14 +40,14 @@ export function OverviewPage() {
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Link
-            to="/smartmatch"
+            to="/app/smartmatch"
             className={buttonVariants({ variant: 'outline', size: 'sm' })}
           >
             <Sparkles className="size-3.5 text-teal" aria-hidden="true" />
             SmartMatch (4)
           </Link>
           <Link
-            to="/marketplace"
+            to="/app/marketplace"
             className={buttonVariants({ variant: 'default', size: 'sm' })}
           >
             Explore Marketplace
