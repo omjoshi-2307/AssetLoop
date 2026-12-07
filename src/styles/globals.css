@@ -94,13 +94,13 @@
 
     --radius: 0.625rem;
 
-    --sidebar: #101b33;
-    --sidebar-foreground: #cbd5e1;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #475569;
     --sidebar-primary: #2563eb;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #1a2947;
-    --sidebar-accent-foreground: #f8fafc;
-    --sidebar-border: #1e3154;
+    --sidebar-accent: #eff6ff;
+    --sidebar-accent-foreground: #1d4ed8;
+    --sidebar-border: #e2e8f0;
     --sidebar-ring: #2563eb;
 }
 
