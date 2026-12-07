@@ -112,7 +112,7 @@ export function LandingPage() {
             <div className="overflow-hidden rounded-2xl border border-[#2b2b2b]/[0.16] bg-[#e6e6e6] shadow-[0_28px_80px_-36px_rgba(15,30,58,0.12)]">
               <div className="flex items-center justify-between border-b border-[#2b2b2b]/[0.16] px-5 py-4">
                 <div className="flex items-center gap-3">
-                  <AssetLoopBrand />
+                  <AssetLoopBrand compact />
                   <div>
                     <p className="text-sm font-semibold tracking-tight">Requirement overview</p>
                     <p className="text-xs text-[#2b2b2b]">Example event procurement</p>
