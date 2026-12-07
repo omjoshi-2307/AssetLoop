@@ -27,23 +27,23 @@ const ACCENT_STYLES: Record<
   { iconWrap: string; trendBadge: string; topBar: string }
 > = {
   primary: {
-    iconWrap: 'bg-[#d6e6f2] text-[#526b80] border-[#8db4d6]',
+    iconWrap: 'bg-[#1e2f4f]/[0.08] text-[#1e2f4f] border-[#0f1e3a]',
     trendBadge: 'text-primary',
     topBar: 'bg-primary',
   },
   success: {
-    iconWrap: 'bg-[#d6e6f2] text-[#526b80] border-[#8db4d6]',
-    trendBadge: 'text-[#526b80]',
+    iconWrap: 'bg-[#1e2f4f]/[0.08] text-[#1e2f4f] border-[#0f1e3a]',
+    trendBadge: 'text-[#1e2f4f]',
     topBar: 'bg-success',
   },
   teal: {
-    iconWrap: 'bg-[#d6e6f2] text-[#526b80] border-[#8db4d6]',
+    iconWrap: 'bg-[#1e2f4f]/[0.08] text-[#1e2f4f] border-[#0f1e3a]',
     trendBadge: 'text-teal',
     topBar: 'bg-teal',
   },
   warning: {
-    iconWrap: 'bg-white text-[#526b80] border-[#d6e6f2]',
-    trendBadge: 'text-[#526b80]',
+    iconWrap: 'bg-white text-[#1e2f4f] border-[#1e2f4f]/[0.16]',
+    trendBadge: 'text-[#1e2f4f]',
     topBar: 'bg-warning',
   },
 }
@@ -62,7 +62,7 @@ export function KpiSummaryGrid({ items }: KpiSummaryGridProps) {
           return (
             <Card
               key={item.id}
-              className="relative gap-0 overflow-hidden border border-border bg-card py-0 shadow-xs ring-0 transition-colors hover:border-[#8db4d6]"
+              className="relative gap-0 overflow-hidden border border-border bg-card py-0 shadow-xs ring-0 transition-colors hover:border-[#0f1e3a]"
             >
               <div className={cn('h-1 w-full', style.topBar)} aria-hidden="true" />
               <CardContent className="flex flex-1 flex-col justify-between p-5">
