@@ -1,4 +1,5 @@
 import { Building2 } from 'lucide-react'
+import { AssetLoopBrand } from '@/components/brand/AssetLoopBrand'
 import { NavLink, useMatch } from 'react-router-dom'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -29,46 +30,6 @@ const GROUP_ORDER: readonly NavigationGroup[] = [
   'workspace',
 ]
 
-function BrandLogo({ collapsed }: { collapsed: boolean }) {
-  return (
-    <div
-      className={cn(
-        'flex h-16 items-center gap-3 border-b border-sidebar-border px-4',
-        collapsed && 'justify-center px-2',
-      )}
-    >
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-        <svg
-          viewBox="0 0 24 24"
-          className="size-5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M12 3a9 9 0 0 1 7.8 4.5" />
-          <path d="M19.8 3.5v4h-4" />
-          <path d="M12 21a9 9 0 0 1-7.8-4.5" />
-          <path d="M4.2 20.5v-4h4" />
-          <rect x="9" y="9" width="6" height="6" rx="1" />
-        </svg>
-      </div>
-      {!collapsed && (
-        <div className="min-w-0">
-          <span className="block truncate text-base font-semibold tracking-tight text-[#0d0d0d]">
-            AssetLoop
-          </span>
-          <p className="truncate text-[11px] font-medium text-sidebar-foreground/65">
-            Asset Recovery OS
-          </p>
-        </div>
-      )}
-    </div>
-  )
-}
-
 function SidebarNavItem({
   route,
   collapsed,
@@ -86,8 +47,8 @@ function SidebarNavItem({
     'group flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
     collapsed && 'justify-center px-2',
     isActive
-      ? 'bg-sidebar-primary text-sidebar-primary-foreground'
-      : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+      ? 'bg-[#0d0d0d] text-[#e6e6e6] shadow-sm'
+      : 'text-sidebar-foreground/80 hover:bg-[#2b2b2b]/[0.08] hover:text-[#0d0d0d]',
   )
 
   const linkContent = (
@@ -97,7 +58,7 @@ function SidebarNavItem({
           'size-4 shrink-0',
           isActive
             ? 'text-[#e6e6e6]'
-            : 'text-sidebar-foreground/70 group-hover:text-[#e6e6e6]',
+            : 'text-sidebar-foreground/70 group-hover:text-[#0d0d0d]',
         )}
         aria-hidden="true"
       />
@@ -109,7 +70,7 @@ function SidebarNavItem({
               className={cn(
                 'rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums',
                 isActive
-                  ? 'bg-[#e6e6e6]/50 text-[#0d0d0d]'
+                  ? 'bg-[#e6e6e6] text-[#0d0d0d]'
                   : 'bg-sidebar-accent text-sidebar-foreground/90',
               )}
             >
@@ -129,7 +90,7 @@ function SidebarNavItem({
             <NavLink
               {...triggerProps}
               to={route.path}
-              end={route.path === '/'}
+              end={route.path === '/app'}
               onClick={onNavigate}
               aria-label={route.label}
               className={cn(linkClassName, triggerProps.className)}
@@ -141,7 +102,7 @@ function SidebarNavItem({
         <TooltipContent side="right" sideOffset={8}>
           <span>{route.label}</span>
           {route.badge && (
-            <span className="ml-1 rounded bg-white/60 px-1.5 py-0.5 text-[10px]">
+            <span className="ml-1 rounded bg-[#e6e6e6] px-1.5 py-0.5 text-[10px]">
               {route.badge}
             </span>
           )}
@@ -153,7 +114,7 @@ function SidebarNavItem({
   return (
     <NavLink
       to={route.path}
-      end={route.path === '/'}
+      end={route.path === '/app'}
       onClick={onNavigate}
       className={linkClassName}
     >
@@ -204,7 +165,7 @@ function SidebarNavContent({
             collapsed && 'justify-center px-2',
           )}
         >
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#2b2b2b]/[0.08] text-[#2b2b2b]">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#2b2b2b]/[0.08] text-[#0d0d0d]">
             <Building2 className="size-4" aria-hidden="true" />
           </div>
           {!collapsed && (
@@ -243,7 +204,7 @@ export function AppSidebar({
           collapsed ? 'w-[72px]' : 'w-64',
         )}
       >
-        <BrandLogo collapsed={collapsed} />
+        <AssetLoopBrand compact={collapsed} className={cn('h-16 border-b border-sidebar-border px-4', collapsed && 'justify-center px-2')} />
         <SidebarNavContent collapsed={collapsed} />
       </aside>
 
@@ -257,7 +218,7 @@ export function AppSidebar({
             <SheetTitle>AssetLoop Navigation</SheetTitle>
             <SheetDescription>Primary workspace navigation links</SheetDescription>
           </SheetHeader>
-          <BrandLogo collapsed={false} />
+          <AssetLoopBrand className="h-16 border-b border-sidebar-border px-4" />
           <SidebarNavContent
             collapsed={false}
             onNavigate={() => onMobileOpenChange(false)}
