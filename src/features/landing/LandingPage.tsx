@@ -55,7 +55,7 @@ const sampleAssets = [
 
 function BrandMark({ light = false }: { light?: boolean }) {
   return (
-    <span className={cn('flex size-9 items-center justify-center rounded-xl', light ? 'bg-white text-[#334155]' : 'bg-[#8db4d6] text-[#334155]')}>
+    <span className={cn('flex size-9 items-center justify-center rounded-xl', light ? 'bg-white text-[#0f1e3a]' : 'bg-[#0f1e3a] text-white')}>
       <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 8.5 12 4l8 4.5-8 4.5L4 8.5Z" />
         <path d="M4 12.5 12 17l8-4.5M4 16.5 12 21l8-4.5" />
@@ -66,22 +66,22 @@ function BrandMark({ light = false }: { light?: boolean }) {
 
 export function LandingPage() {
   return (
-    <main className="min-h-svh overflow-hidden bg-white text-[#334155]">
-      <header className="relative z-20 border-b border-[#d6e6f2]/80 bg-white/95">
+    <main className="min-h-svh overflow-hidden bg-white text-[#0f1e3a]">
+      <header className="relative z-20 border-b border-[#1e2f4f]/[0.16]/80 bg-white/95">
         <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
           <Link to="/" className="flex items-center gap-3" aria-label="AssetLoop home">
             <BrandMark />
-            <span className="text-[19px] font-semibold tracking-tight">assetloop<span className="text-[#8db4d6]">.</span></span>
+            <span className="text-[19px] font-semibold tracking-tight">assetloop<span className="text-[#0f1e3a]">.</span></span>
           </Link>
 
           <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
-            <a href="#how-it-works" className="text-sm font-medium text-[#526b80] transition-colors hover:text-[#334155]">How it works</a>
-            <a href="#utilization" className="text-sm font-medium text-[#526b80] transition-colors hover:text-[#334155]">Utilization paths</a>
-            <a href="#smartmatch" className="text-sm font-medium text-[#526b80] transition-colors hover:text-[#334155]">SmartMatch</a>
+            <a href="#how-it-works" className="text-sm font-medium text-[#1e2f4f] transition-colors hover:text-[#0f1e3a]">How it works</a>
+            <a href="#utilization" className="text-sm font-medium text-[#1e2f4f] transition-colors hover:text-[#0f1e3a]">Utilization paths</a>
+            <a href="#smartmatch" className="text-sm font-medium text-[#1e2f4f] transition-colors hover:text-[#0f1e3a]">SmartMatch</a>
           </nav>
 
           <div className="flex items-center gap-2">
-            <Link to="/app" className="hidden rounded-lg px-3 py-2 text-sm font-medium text-[#526b80] transition-colors hover:bg-[#d6e6f2] hover:text-[#334155] sm:inline-flex">Sign in</Link>
+            <Link to="/app" className="hidden rounded-lg px-3 py-2 text-sm font-medium text-[#1e2f4f] transition-colors hover:bg-[#1e2f4f]/[0.08] hover:text-[#0f1e3a] sm:inline-flex">Sign in</Link>
             <Link to="/app" className={buttonVariants({ size: 'lg', className: 'h-10 rounded-lg px-4' })}>
               Open workspace <ArrowUpRight className="size-4" />
             </Link>
@@ -90,117 +90,117 @@ export function LandingPage() {
       </header>
 
       <section className="relative isolate">
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,#ffffff,#d6e6f2)]" />
+        <div className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,#ffffff,#1e2f4f)]" />
         <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-16 sm:px-8 sm:pt-24 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10 lg:pb-28 lg:pt-28">
           <div className="max-w-2xl">
-            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#d6e6f2] bg-[#d6e6f2] px-3 py-1.5 text-xs font-semibold tracking-wide text-[#526b80]">
-              <span className="size-1.5 rounded-full bg-[#8db4d6]" />
+            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#1e2f4f]/[0.16] bg-[#1e2f4f]/[0.08] px-3 py-1.5 text-xs font-semibold tracking-wide text-[#1e2f4f]">
+              <span className="size-1.5 rounded-full bg-[#0f1e3a]" />
               BUSINESS ASSET UTILIZATION PLATFORM
             </div>
-            <h1 className="max-w-[680px] text-[clamp(3rem,6.5vw,5.5rem)] leading-[0.99] font-semibold tracking-[-0.065em] text-[#334155]">
-              Make every asset <span className="text-[#8db4d6]">work harder.</span>
+            <h1 className="max-w-[680px] text-[clamp(3rem,6.5vw,5.5rem)] leading-[0.99] font-semibold tracking-[-0.065em] text-[#0f1e3a]">
+              Make every asset <span className="text-[#0f1e3a]">work harder.</span>
             </h1>
-            <p className="mt-7 max-w-xl text-base leading-8 text-[#526b80] sm:text-lg">
+            <p className="mt-7 max-w-xl text-base leading-8 text-[#1e2f4f] sm:text-lg">
               A smarter way for businesses to rent, sell and redistribute underused equipment — connecting available resources with real-world demand.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Link to="/app" className={buttonVariants({ size: 'lg', className: 'h-12 rounded-lg px-5 text-sm' })}>
                 Explore AssetLoop <ArrowRight className="size-4" />
               </Link>
-              <a href="#how-it-works" className={buttonVariants({ variant: 'outline', size: 'lg', className: 'h-12 rounded-lg border-[#8db4d6] bg-white px-5 text-sm' })}>
+              <a href="#how-it-works" className={buttonVariants({ variant: 'outline', size: 'lg', className: 'h-12 rounded-lg border-[#0f1e3a] bg-white px-5 text-sm' })}>
                 See how it works
               </a>
             </div>
-            <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-[#d6e6f2] pt-6 text-xs font-medium text-[#526b80]">
-              <span className="inline-flex items-center gap-2"><ShieldCheck className="size-4 text-[#8db4d6]" /> Business-first workflows</span>
-              <span className="inline-flex items-center gap-2"><Boxes className="size-4 text-[#8db4d6]" /> Bulk asset discovery</span>
-              <span className="inline-flex items-center gap-2"><Recycle className="size-4 text-[#8db4d6]" /> Circular utilization</span>
+            <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-[#1e2f4f]/[0.16] pt-6 text-xs font-medium text-[#1e2f4f]">
+              <span className="inline-flex items-center gap-2"><ShieldCheck className="size-4 text-[#0f1e3a]" /> Business-first workflows</span>
+              <span className="inline-flex items-center gap-2"><Boxes className="size-4 text-[#0f1e3a]" /> Bulk asset discovery</span>
+              <span className="inline-flex items-center gap-2"><Recycle className="size-4 text-[#0f1e3a]" /> Circular utilization</span>
             </div>
           </div>
 
           <div className="relative mx-auto w-full max-w-[590px]">
-            <div className="absolute -inset-5 -z-10 rounded-[2rem] bg-[#d6e6f2] blur-3xl" />
-            <div className="overflow-hidden rounded-2xl border border-[#d6e6f2] bg-white shadow-[0_28px_80px_-36px_rgba(141,180,214,0.24)]">
-              <div className="flex items-center justify-between border-b border-[#d6e6f2] px-5 py-4">
+            <div className="absolute -inset-5 -z-10 rounded-[2rem] bg-[#1e2f4f]/[0.08] blur-3xl" />
+            <div className="overflow-hidden rounded-2xl border border-[#1e2f4f]/[0.16] bg-white shadow-[0_28px_80px_-36px_rgba(15,30,58,0.12)]">
+              <div className="flex items-center justify-between border-b border-[#1e2f4f]/[0.16] px-5 py-4">
                 <div className="flex items-center gap-3">
                   <BrandMark />
                   <div>
                     <p className="text-sm font-semibold tracking-tight">Requirement overview</p>
-                    <p className="text-xs text-[#526b80]">Example event procurement</p>
+                    <p className="text-xs text-[#1e2f4f]">Example event procurement</p>
                   </div>
                 </div>
-                <span className="rounded-full border border-[#d6e6f2] bg-[#d6e6f2] px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[#526b80]">MATCH READY</span>
+                <span className="rounded-full border border-[#1e2f4f]/[0.16] bg-[#1e2f4f]/[0.08] px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[#1e2f4f]">MATCH READY</span>
               </div>
               <div className="p-5 sm:p-6">
-                <div className="rounded-xl bg-[#8db4d6] p-5 text-[#334155]">
+                <div className="rounded-xl bg-[#0f1e3a] p-5 text-white">
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <p className="text-xs font-medium text-[#526b80]">REQUESTING</p>
+                      <p className="text-xs font-medium text-[#1e2f4f]">REQUESTING</p>
                       <p className="mt-1 text-lg font-semibold tracking-tight">2-day technology event</p>
-                      <p className="mt-1 text-xs text-[#526b80]">Illustrative requirement · Pune</p>
+                      <p className="mt-1 text-xs text-[#1e2f4f]">Illustrative requirement · Pune</p>
                     </div>
-                    <span className="rounded-lg bg-white/10 p-2.5"><Building2 className="size-5 text-[#334155]" /></span>
+                    <span className="rounded-lg bg-white/10 p-2.5"><Building2 className="size-5 text-[#0f1e3a]" /></span>
                   </div>
-                  <div className="mt-6 grid grid-cols-3 gap-2 border-t border-[#d6e6f2] pt-4">
-                    <div><p className="text-2xl font-semibold tracking-tight">40</p><p className="mt-1 text-[11px] text-[#526b80]">Laptops</p></div>
-                    <div><p className="text-2xl font-semibold tracking-tight">05</p><p className="mt-1 text-[11px] text-[#526b80]">Projectors</p></div>
-                    <div><p className="text-2xl font-semibold tracking-tight">40</p><p className="mt-1 text-[11px] text-[#526b80]">Chairs</p></div>
+                  <div className="mt-6 grid grid-cols-3 gap-2 border-t border-[#1e2f4f]/[0.16] pt-4">
+                    <div><p className="text-2xl font-semibold tracking-tight">40</p><p className="mt-1 text-[11px] text-[#1e2f4f]">Laptops</p></div>
+                    <div><p className="text-2xl font-semibold tracking-tight">05</p><p className="mt-1 text-[11px] text-[#1e2f4f]">Projectors</p></div>
+                    <div><p className="text-2xl font-semibold tracking-tight">40</p><p className="mt-1 text-[11px] text-[#1e2f4f]">Chairs</p></div>
                   </div>
                 </div>
 
                 <div className="my-5 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-[#d6e6f2]" />
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.16em] text-[#526b80]"><Sparkles className="size-3.5" /> SMARTMATCH</span>
-                  <div className="h-px flex-1 bg-[#d6e6f2]" />
+                  <div className="h-px flex-1 bg-[#1e2f4f]/[0.08]" />
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.16em] text-[#1e2f4f]"><Sparkles className="size-3.5" /> SMARTMATCH</span>
+                  <div className="h-px flex-1 bg-[#1e2f4f]/[0.08]" />
                 </div>
 
                 <div className="space-y-3">
                   {sampleAssets.map((asset) => (
-                    <div key={asset.name} className="flex items-center gap-3 rounded-xl border border-[#d6e6f2] p-3">
-                      <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-lg', 'bg-[#d6e6f2] text-[#526b80]')}>
+                    <div key={asset.name} className="flex items-center gap-3 rounded-xl border border-[#1e2f4f]/[0.16] p-3">
+                      <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-lg', 'bg-[#1e2f4f]/[0.08] text-[#1e2f4f]')}>
                         {asset.mode === 'REUSE' ? <Layers3 className="size-5" /> : <Boxes className="size-5" />}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-[#334155]">{asset.name}</p>
-                        <p className="mt-0.5 truncate text-xs text-[#526b80]">{asset.meta}</p>
+                        <p className="truncate text-sm font-semibold text-[#0f1e3a]">{asset.name}</p>
+                        <p className="mt-0.5 truncate text-xs text-[#1e2f4f]">{asset.meta}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-xs font-semibold text-[#334155]">{asset.quantity}</p>
-                        <p className={cn('mt-1 text-[9px] font-bold tracking-wider', 'text-[#526b80]')}>{asset.mode}</p>
+                        <p className="text-xs font-semibold text-[#0f1e3a]">{asset.quantity}</p>
+                        <p className={cn('mt-1 text-[9px] font-bold tracking-wider', 'text-[#1e2f4f]')}>{asset.mode}</p>
                       </div>
                     </div>
                   ))}
                 </div>
-                <div className="mt-5 flex items-center justify-between rounded-lg bg-[#d6e6f2] px-4 py-3">
-                  <div className="flex items-center gap-2 text-xs font-medium text-[#334155]"><Check className="size-4" /> Relevant supply surfaced</div>
-                  <span className="text-[11px] font-semibold text-[#526b80]">Illustrative preview</span>
+                <div className="mt-5 flex items-center justify-between rounded-lg bg-[#1e2f4f]/[0.08] px-4 py-3">
+                  <div className="flex items-center gap-2 text-xs font-medium text-[#0f1e3a]"><Check className="size-4" /> Relevant supply surfaced</div>
+                  <span className="text-[11px] font-semibold text-[#1e2f4f]">Illustrative preview</span>
                 </div>
               </div>
             </div>
-            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[#526b80]"><CircleDot className="size-3" /> A clearer path from idle capacity to useful work</div>
+            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[#1e2f4f]"><CircleDot className="size-3" /> A clearer path from idle capacity to useful work</div>
           </div>
         </div>
       </section>
 
-      <section id="utilization" className="scroll-mt-20 border-y border-[#d6e6f2] bg-white">
+      <section id="utilization" className="scroll-mt-20 border-y border-[#1e2f4f]/[0.16] bg-white">
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold tracking-[0.18em] text-[#526b80]">ONE ASSET. MORE POSSIBILITIES.</p>
-            <h2 className="mt-4 text-3xl leading-tight font-semibold tracking-[-0.04em] text-[#334155] sm:text-4xl">Choose how your resources create value.</h2>
-            <p className="mt-4 text-base leading-7 text-[#526b80]">Different assets have different futures. AssetLoop gives businesses a practical way to put each one to better use.</p>
+            <p className="text-xs font-bold tracking-[0.18em] text-[#1e2f4f]">ONE ASSET. MORE POSSIBILITIES.</p>
+            <h2 className="mt-4 text-3xl leading-tight font-semibold tracking-[-0.04em] text-[#0f1e3a] sm:text-4xl">Choose how your resources create value.</h2>
+            <p className="mt-4 text-base leading-7 text-[#1e2f4f]">Different assets have different futures. AssetLoop gives businesses a practical way to put each one to better use.</p>
           </div>
           <div className="mt-12 grid gap-4 md:grid-cols-3">
             {utilizationPaths.map((path) => {
               const Icon = path.icon
               return (
-                <article key={path.number} className="group rounded-2xl border border-[#d6e6f2] bg-white p-6 transition-all duration-200 hover:-translate-y-1 hover:border-[#8db4d6] hover:shadow-[0_16px_40px_-28px_rgba(141,180,214,0.32)] sm:p-7">
+                <article key={path.number} className="group rounded-2xl border border-[#1e2f4f]/[0.16] bg-white p-6 transition-all duration-200 hover:-translate-y-1 hover:border-[#0f1e3a] hover:shadow-[0_16px_40px_-28px_rgba(15,30,58,0.16)] sm:p-7">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold tabular-nums text-[#526b80]">{path.number}</span>
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-[#d6e6f2] text-[#526b80] transition-colors group-hover:bg-[#d6e6f2] group-hover:text-[#526b80]"><Icon className="size-5" /></span>
+                    <span className="text-xs font-semibold tabular-nums text-[#1e2f4f]">{path.number}</span>
+                    <span className="flex size-10 items-center justify-center rounded-xl bg-[#1e2f4f]/[0.08] text-[#1e2f4f] transition-colors group-hover:bg-[#1e2f4f]/[0.08] group-hover:text-[#1e2f4f]"><Icon className="size-5" /></span>
                   </div>
                   <h3 className="mt-9 text-2xl font-semibold tracking-tight">{path.title}</h3>
-                  <p className="mt-3 min-h-[76px] text-sm leading-6 text-[#526b80]">{path.description}</p>
-                  <p className="mt-6 border-t border-[#d6e6f2] pt-4 text-xs font-semibold text-[#526b80]">{path.detail}</p>
+                  <p className="mt-3 min-h-[76px] text-sm leading-6 text-[#1e2f4f]">{path.description}</p>
+                  <p className="mt-6 border-t border-[#1e2f4f]/[0.16] pt-4 text-xs font-semibold text-[#1e2f4f]">{path.detail}</p>
                 </article>
               )
             })}
@@ -208,21 +208,21 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section id="how-it-works" className="scroll-mt-20 bg-[#d6e6f2]">
+      <section id="how-it-works" className="scroll-mt-20 bg-[#1e2f4f]/[0.08]">
         <div className="mx-auto grid max-w-7xl gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20 lg:py-24">
           <div>
-            <p className="text-xs font-bold tracking-[0.18em] text-[#526b80]">A CONNECTED WORKFLOW</p>
-            <h2 className="mt-4 text-3xl leading-tight font-semibold tracking-[-0.04em] text-[#334155] sm:text-4xl">From available assets to approved requests.</h2>
-            <p className="mt-5 text-base leading-7 text-[#526b80]">Bring supply and demand into one clear workflow. Spend less time searching across disconnected channels and more time putting resources to work.</p>
-            <Link to="/app" className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-[#526b80] hover:text-[#526b80]">Explore the workspace <ArrowRight className="size-4" /></Link>
+            <p className="text-xs font-bold tracking-[0.18em] text-[#1e2f4f]">A CONNECTED WORKFLOW</p>
+            <h2 className="mt-4 text-3xl leading-tight font-semibold tracking-[-0.04em] text-[#0f1e3a] sm:text-4xl">From available assets to approved requests.</h2>
+            <p className="mt-5 text-base leading-7 text-[#1e2f4f]">Bring supply and demand into one clear workflow. Spend less time searching across disconnected channels and more time putting resources to work.</p>
+            <Link to="/app" className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-[#1e2f4f] hover:text-[#1e2f4f]">Explore the workspace <ArrowRight className="size-4" /></Link>
           </div>
-          <div className="divide-y divide-[#d6e6f2] border-y border-[#d6e6f2]">
+          <div className="divide-y divide-[#1e2f4f] border-y border-[#1e2f4f]/[0.16]">
             {steps.map((step) => (
               <div key={step.number} className="grid gap-3 py-6 sm:grid-cols-[56px_1fr] sm:gap-5">
-                <span className="pt-1 text-xs font-semibold tabular-nums text-[#526b80]">{step.number}</span>
+                <span className="pt-1 text-xs font-semibold tabular-nums text-[#1e2f4f]">{step.number}</span>
                 <div>
-                  <h3 className="text-base font-semibold tracking-tight text-[#334155]">{step.title}</h3>
-                  <p className="mt-1.5 max-w-lg text-sm leading-6 text-[#526b80]">{step.description}</p>
+                  <h3 className="text-base font-semibold tracking-tight text-[#0f1e3a]">{step.title}</h3>
+                  <p className="mt-1.5 max-w-lg text-sm leading-6 text-[#1e2f4f]">{step.description}</p>
                 </div>
               </div>
             ))}
@@ -232,24 +232,24 @@ export function LandingPage() {
 
       <section id="smartmatch" className="scroll-mt-20 bg-white">
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24">
-          <div className="overflow-hidden rounded-2xl bg-[#8db4d6] px-6 py-10 text-[#334155] sm:px-10 lg:px-14 lg:py-14">
+          <div className="overflow-hidden rounded-2xl bg-[#0f1e3a] px-6 py-10 text-white sm:px-10 lg:px-14 lg:py-14">
             <div className="grid items-center gap-10 lg:grid-cols-[1fr_auto]">
               <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#334155]"><Sparkles className="size-3.5" /> INTELLIGENT DISCOVERY</div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#0f1e3a]"><Sparkles className="size-3.5" /> INTELLIGENT DISCOVERY</div>
                 <h2 className="mt-5 text-3xl leading-tight font-semibold tracking-[-0.04em] sm:text-4xl">The right resource, for the right requirement.</h2>
-                <p className="mt-4 max-w-xl text-sm leading-7 text-[#526b80] sm:text-base">SmartMatch helps surface relevant assets by evaluating practical constraints such as category, quantity, location, budget and availability.</p>
+                <p className="mt-4 max-w-xl text-sm leading-7 text-[#1e2f4f] sm:text-base">SmartMatch helps surface relevant assets by evaluating practical constraints such as category, quantity, location, budget and availability.</p>
               </div>
-              <Link to="/app/smartmatch" className={buttonVariants({ size: 'lg', className: 'h-11 rounded-lg bg-white px-5 text-[#334155] hover:bg-[#d6e6f2]' })}>Explore SmartMatch <ArrowUpRight className="size-4" /></Link>
+              <Link to="/app/smartmatch" className={buttonVariants({ size: 'lg', className: 'h-11 rounded-lg bg-white px-5 text-[#0f1e3a] hover:bg-[#1e2f4f]/[0.08]' })}>Explore SmartMatch <ArrowUpRight className="size-4" /></Link>
             </div>
           </div>
         </div>
       </section>
 
-      <footer className="border-t border-[#d6e6f2] bg-white">
+      <footer className="border-t border-[#1e2f4f]/[0.16] bg-white">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 sm:px-8 md:flex-row md:items-center md:justify-between">
-          <Link to="/" className="flex items-center gap-3"><BrandMark /><span className="text-sm font-semibold tracking-tight">assetloop<span className="text-[#8db4d6]">.</span></span></Link>
-          <p className="text-xs text-[#526b80]">Make every asset work harder.</p>
-          <p className="text-xs text-[#526b80]">© {new Date().getFullYear()} AssetLoop. Built for smarter resource utilization.</p>
+          <Link to="/" className="flex items-center gap-3"><BrandMark /><span className="text-sm font-semibold tracking-tight">assetloop<span className="text-[#0f1e3a]">.</span></span></Link>
+          <p className="text-xs text-[#1e2f4f]">Make every asset work harder.</p>
+          <p className="text-xs text-[#1e2f4f]">© {new Date().getFullYear()} AssetLoop. Built for smarter resource utilization.</p>
         </div>
       </footer>
     </main>
