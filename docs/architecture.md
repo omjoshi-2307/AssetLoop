@@ -4,7 +4,7 @@
 
 This document separates the architecture that exists in the repository today from the target architecture for the MVP.
 
-AssetLoop is currently a React single-page application with a responsive dashboard and local demonstration data. Supabase is prepared as an integration boundary, but the repository does not yet contain a connected production backend, authentication flow, database schema, or transactional marketplace workflows.
+AssetLoop is currently a React single-page application with a public landing page and responsive workspace shell. The workspace contains no seeded business records or fabricated metrics. Supabase is prepared as an integration boundary, but the repository does not yet contain a connected production backend, authentication flow, database schema, or transactional marketplace workflows.
 
 ## 2. Current technology stack
 
@@ -44,10 +44,7 @@ src/
 ├── features/
 │   └── dashboard/
 │       ├── OverviewPage.tsx
-│       ├── types.ts
-│       ├── data/
-│       │   └── overviewDemoData.ts
-│       └── components/
+│       └── OverviewPage.tsx
 ├── lib/
 │   ├── supabase/
 │   │   └── client.ts
@@ -88,17 +85,17 @@ Feature folders are introduced when implementation begins. The architecture docu
 
 The route placeholders are navigation scaffolding, not implemented business modules. Replace a placeholder only when the corresponding feature has a real page and meaningful behavior.
 
-## 5. Current dashboard data flow
+## 5. Current workspace data flow
 
-The overview page imports demonstration records from \`src/features/dashboard/data/overviewDemoData.ts\`. Dashboard components derive and display KPI summaries, utilization visualization, recent activity, and sample asset listings from that local data.
+The overview does not import local demo records or fabricate metrics. It displays a clear connection state and neutral empty-state descriptions for assets, requests, bookings, and analytics.
 
-Current behavior is client-side:
-- Dashboard period controls change the displayed utilization view.
-- Activity and listing controls filter demonstration records.
-- Header search filters the dashboard's available sample data; it is not a global marketplace search.
-- Notifications and listing previews are UI interactions, not server-backed notifications or transactions.
+Current behavior is intentionally limited:
+- Navigation routes to the relevant workspace modules.
+- Module placeholders explain that their workflows are not implemented yet.
+- Notifications explain that the notification workflow is not connected.
+- No dashboard search, activity filters, sample asset previews, or simulated analytics are presented.
 
-There are no current marketplace API requests or persistent mutations. Demo values must be clearly treated as sample data and must not be presented as live business metrics.
+There are no current marketplace API requests or persistent mutations. The Supabase client boundary exists, but it is not connected to live domain data.
 
 ## 6. Design system — AssetLoop Monochrome
 
