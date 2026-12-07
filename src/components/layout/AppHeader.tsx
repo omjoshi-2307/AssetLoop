@@ -1,9 +1,6 @@
-import { useState } from 'react'
 import {
   Bell,
   Menu,
-  Search,
-  X,
 } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { AssetLoopBrand } from '@/components/brand/AssetLoopBrand'
@@ -26,48 +23,17 @@ import {
 import { APP_ROUTES } from '@/config/navigation'
 import { cn } from '@/lib/utils'
 
-interface AppHeaderProps {
-  searchQuery: string
-  onSearchChange: (value: string) => void
-}
-
 /**
  * Brand-led workspace masthead with a dedicated primary navigation row.
  * The navigation moves to a drawer on smaller screens instead of compressing labels.
  */
-export function AppHeader({ searchQuery, onSearchChange }: AppHeaderProps) {
+export function AppHeader() {
   const location = useLocation()
   const activeRoute = APP_ROUTES.find((route) =>
     route.path === '/app'
       ? location.pathname === '/app'
       : location.pathname.startsWith(route.path),
   )
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
-
-  const searchField = (
-    <div className="relative w-full sm:w-64">
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#2b2b2b]/70" aria-hidden="true" />
-      <input
-        type="search"
-        value={searchQuery}
-        onChange={(event) => onSearchChange(event.target.value)}
-        placeholder="Filter overview"
-        aria-label="Filter overview data"
-        className="h-10 w-full rounded-md border border-[#2b2b2b]/20 bg-[#e6e6e6] pl-9 pr-9 text-sm text-[#0d0d0d] outline-none placeholder:text-[#2b2b2b]/70 focus:border-[#0d0d0d] focus:ring-2 focus:ring-[#0d0d0d]/10"
-      />
-      {searchQuery && (
-        <button
-          type="button"
-          onClick={() => onSearchChange('')}
-          aria-label="Clear search"
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#2b2b2b] hover:bg-[#2b2b2b]/10"
-        >
-          <X className="size-3.5" aria-hidden="true" />
-        </button>
-      )}
-    </div>
-  )
-
   return (
     <header className="sticky top-0 z-40 border-b border-[#2b2b2b]/15 bg-[#e6e6e6]">
       <div className="mx-auto flex h-[68px] max-w-[1480px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
@@ -124,17 +90,6 @@ export function AppHeader({ searchQuery, onSearchChange }: AppHeaderProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <div className="hidden lg:block">{searchField}</div>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="size-10 border-[#2b2b2b]/20 bg-transparent text-[#0d0d0d] lg:hidden"
-            onClick={() => setMobileSearchOpen((open) => !open)}
-            aria-label="Toggle overview search"
-          >
-            <Search className="size-4" aria-hidden="true" />
-          </Button>
           <Popover>
             <PopoverTrigger
               render={
@@ -168,12 +123,6 @@ export function AppHeader({ searchQuery, onSearchChange }: AppHeaderProps) {
           </Link>
         </div>
       </div>
-
-      {mobileSearchOpen && (
-        <div className="border-t border-[#2b2b2b]/15 px-4 py-3 lg:hidden">
-          {searchField}
-        </div>
-      )}
 
       <div className="hidden border-t border-[#2b2b2b]/10 xl:block">
         <nav aria-label="Primary workspace navigation" className="mx-auto flex h-12 max-w-[1480px] items-stretch gap-1 px-8">
