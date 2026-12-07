@@ -556,7 +556,7 @@ In PostgreSQL, **SQL privileges (`GRANT` / `REVOKE`)** decide whether a database
 - `REVOKE ALL ON SCHEMA public` / default table revocations ensure new objects never inherit permissive `PUBLIC` defaults.
 
 ### 8.2 Anonymous vs. Authenticated Marketplace Discovery
-- **`anon` (unauthenticated visitors):** Read-only discovery of `asset_categories` and active marketplace listings. Revoke table-level `SELECT` on `asset_listings` and grant only this column allowlist: `id` (public opaque handle), `title`, `summary`, `category_slug`, `condition_grade`, `specifications`, `owner_display_name`, `public_city`, `public_region`, `public_country`, `visibility`, `status`, `quantity_offered`, `min_order_quantity`, `rate_amount`, `rate_unit`, `currency`, `min_rental_days`, `max_rental_days`, `delivery_mode`, `service_area`, `terms_notes`, `available_from`, `available_until`, and `published_at`. Never grant `asset_id`, `organization_id`, `created_by`, or private organization/asset fields. RLS restricts rows to active marketplace listings. Anonymous access to other business tables remains denied.
+- **`anon` (unauthenticated visitors):** Read-only discovery of `asset_categories` and active marketplace listings. Revoke table-level `SELECT` on `asset_listings` and grant only this column allowlist: `id` (public opaque handle), `title`, `summary`, `category_slug`, `condition_grade`, `owner_display_name`, `public_city`, `public_region`, `public_country`, `visibility`, `status`, `quantity_offered`, `min_order_quantity`, `rate_amount`, `rate_unit`, `currency`, `min_rental_days`, `max_rental_days`, `delivery_mode`, `service_area`, `terms_notes`, `available_from`, `available_until`, and `published_at`. Never grant `asset_id`, `organization_id`, `created_by`, or private organization/asset fields. RLS restricts rows to active marketplace listings. Anonymous access to other business tables remains denied.
 - **`authenticated` (signed-in users):** All `anon` discovery capabilities, plus org-scoped operations governed by active `organization_members` RLS and column-level privileges. Checking date-range availability, running SmartMatch, creating/approving requests, and viewing private asset media go through authenticated endpoints/functions.
 
 ### 8.3 `GRANT` / `REVOKE` Matrix
@@ -566,27 +566,31 @@ The migration must revoke table-level `SELECT` on `asset_listings` from `anon` b
 | Object | `anon` | `authenticated` | `service_role` (Vercel Server Functions Only) |
 | --- | --- | --- | --- |
 | `asset_categories` | `SELECT` | `SELECT` | `ALL` |
-| `asset_listings` | Column-level `SELECT` only (RLS: active + marketplace only) | `SELECT`; writes via capacity RPCs only | `ALL` |
+| `asset_listings` | Column-level `SELECT` only (RLS: active + marketplace only) | `SELECT`; writes via capacity RPCs only | `SELECT` + RPC EXECUTE |
 | `organizations` | **NONE** | `SELECT`, `UPDATE` (RLS: active members / `owner`+`admin`; `INSERT`/`DELETE` revoked — created via server API) | `ALL` |
 | `profiles` | **NONE** | `SELECT`, `INSERT`, `UPDATE` (RLS: `id = auth.uid()`) | `ALL` |
-| `organization_members` | **NONE** | `SELECT` (RLS: own row `user_id = auth.uid()`; org roster via server API) | `ALL` |
-| `assets` | **NONE** | `SELECT`; inventory quantity and ownership changes via RPC only | `ALL` |
+| `organization_members` | **NONE** | `SELECT` (RLS: own row `user_id = auth.uid()`; org roster via server API) | `SELECT` + membership RPC EXECUTE |
+| `assets` | **NONE** | `SELECT`; inventory quantity and ownership changes via RPC only | `SELECT` + RPC EXECUTE |
 | `asset_media` | **NONE** | `SELECT`, `INSERT`, `UPDATE`, `DELETE` (RLS: owner org roles) | `ALL` |
-| `inventory_movements` | **NONE** | `SELECT` only; INSERT through controlled ledger RPCs, UPDATE/DELETE revoked | `ALL` |
+| `inventory_movements` | **NONE** | `SELECT` only; writes through controlled ledger RPCs; UPDATE/DELETE revoked | `SELECT` + ledger RPC EXECUTE |
 | `requirements` & `requirement_items` | **NONE** | `SELECT`, `INSERT`, `UPDATE`, `DELETE` (RLS: requester org roles) | `ALL` |
 | `smartmatch_results` | **NONE** | `SELECT` (RLS: requester org members; writes server-only) | `ALL` |
-| `requests` | **NONE** | `SELECT`; INSERT and state transitions via authenticated RPCs | `ALL` |
-| `bookings` | **NONE** | `SELECT` only; mutations via transition RPCs | `ALL` |
-| `availability_blocks` | **NONE** | `SELECT` only; all mutations via capacity/booking RPCs | `ALL` |
+| `requests` | **NONE** | `SELECT`; INSERT and state transitions via authenticated RPCs | `SELECT` + request RPC EXECUTE |
+| `bookings` | **NONE** | `SELECT` only; mutations via transition RPCs | `SELECT` + booking RPC EXECUTE |
+| `availability_blocks` | **NONE** | `SELECT` only; all mutations via capacity/booking RPCs | `SELECT` + capacity RPC EXECUTE |
 | `asset_events` | **NONE** | `SELECT` (RLS: owner org members; append-only server/trigger writes) | `ALL` |
 | `notifications` | **NONE** | `SELECT`, `UPDATE (read_at)` ONLY (`INSERT`/`DELETE`/full `UPDATE` revoked) | `ALL` |
 
 *(Note: `service_role` / `SUPABASE_SECRET_KEY` is strictly confined to Vercel serverless runtime environment variables and is never exposed in `VITE_*` variables or browser bundles.)*
 
+
+**Schema role setup:** Create `assetloop_rpc_owner` as a `NOLOGIN NOBYPASSRLS` role; it must not own protected tables. Grant it only the table, sequence, and function privileges required by approved RPCs, plus narrowly scoped RLS policies. Revoke direct INSERT/UPDATE/DELETE on capacity-sensitive tables from `anon`, `authenticated`, `service_role`, and `PUBLIC`. Grant `USAGE` on schema `public` to browser roles after schema-level revocation, then grant only the exact table/column privileges listed here. Configure default privileges so future objects do not silently inherit PUBLIC access.
+
 ### 8.4 RLS Policy & Anti-Spoofing Design
 - RLS is **enabled and forced** (`ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`) on all 16 tables in `public`.
-- Policies evaluate membership under **`SECURITY INVOKER`** using `EXISTS (SELECT 1 FROM public.organization_members m WHERE m.organization_id = <table>.organization_id AND m.user_id = auth.uid() AND m.status = 'active' ...)` because `organization_members` grants `SELECT` on `user_id = auth.uid()` without recursion.
-- `SECURITY DEFINER` is strictly avoided in general RLS/CRUD paths; the sole `SECURITY DEFINER` function in the base schema is the `auth.users` signup trigger `handle_new_user` (hardened with `SET search_path = ''`, minimal privilege, `REVOKE ALL FROM PUBLIC`).
+- Ordinary browser CRUD policies evaluate membership under `SECURITY INVOKER`; organization roster operations use membership RPCs to avoid recursive policies.
+- Capacity and membership RPCs are narrowly scoped `SECURITY DEFINER` functions owned by a dedicated `assetloop_rpc_owner` role (`NOLOGIN`, `NOBYPASSRLS`) that is not a table owner and has only required DML privileges. Grant that role narrowly scoped RLS policies on the required tables. Every RPC independently derives `actor_user_id = auth.uid()`, verifies active membership and role, validates all IDs and transitions, and rejects a null actor. Do not rely on RLS as the authorization check inside a definer function. Set `search_path = ''`, fully qualify all objects, revoke EXECUTE from `PUBLIC`, and grant EXECUTE only to `authenticated` for specific RPCs. The other definer function is the hardened `auth.users` signup trigger `handle_new_user`.
+- Revoke direct capacity-table DML from `service_role` as well as browser roles. Vercel invokes RPCs with the caller's verified JWT; service-role credentials must not bypass the RPC boundary.
 
 ---
 
