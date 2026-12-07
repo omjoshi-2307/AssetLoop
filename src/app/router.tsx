@@ -5,11 +5,30 @@ import { RoutePlaceholder } from '@/components/layout/RoutePlaceholder'
 import { APP_ROUTES } from '@/config/navigation'
 import { LandingPage } from '@/features/landing/LandingPage'
 import { OverviewPage } from '@/features/dashboard/OverviewPage'
+import {
+  AnalyticsPage,
+  AssetsPage,
+  BookingsPage,
+  MarketplacePage,
+  RequestsPage,
+  SettingsPage,
+  SmartMatchPage,
+} from '@/features/workspace/WorkspacePages'
 
 /**
- * Public landing experience and authenticated-workspace shell.
- * Authentication is intentionally deferred; /app is currently a frontend preview.
+ * Public landing experience and workspace shell.
+ * Domain data and write workflows remain gated until their backend services are connected.
  */
+const workspacePages = {
+  marketplace: <MarketplacePage />,
+  assets: <AssetsPage />,
+  bookings: <BookingsPage />,
+  requests: <RequestsPage />,
+  smartmatch: <SmartMatchPage />,
+  analytics: <AnalyticsPage />,
+  settings: <SettingsPage />,
+} as const
+
 export const router = createBrowserRouter([
   {
     path: '/',
@@ -27,7 +46,7 @@ export const router = createBrowserRouter([
             }
           : {
               path: route.path.slice('/app/'.length),
-              element: <RoutePlaceholder route={route} />,
+              element: workspacePages[route.id as keyof typeof workspacePages],
             },
       ),
       {
@@ -38,8 +57,7 @@ export const router = createBrowserRouter([
               id: 'not-found',
               label: 'Page Not Found',
               path: '*',
-              description:
-                'The requested route is not defined in the AssetLoop workspace.',
+              description: 'The requested route is not defined in the AssetLoop workspace.',
               module: 'app/router',
               group: 'workspace',
               icon: HelpCircle,
