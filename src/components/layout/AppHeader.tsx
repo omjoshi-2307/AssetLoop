@@ -308,7 +308,7 @@ export function AppHeader({
               }
             >
               <Avatar size="sm" className="size-7">
-                <AvatarFallback className="bg-navy text-xs font-semibold text-white">
+                <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
                   EV
                 </AvatarFallback>
               </Avatar>
