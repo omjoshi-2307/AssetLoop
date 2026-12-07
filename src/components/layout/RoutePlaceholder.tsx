@@ -58,12 +58,12 @@ export function RoutePlaceholder({
             <p className="text-sm font-medium text-foreground">
               {isNotFound
                 ? 'Route not found in workspace navigation'
-                : `${route.label} module planned for upcoming phase`}
+                : `${route.label} workspace preview`}
             </p>
             <p className="text-xs text-muted-foreground">
               {isNotFound
                 ? 'Select a module from the sidebar or return to the Overview dashboard.'
-                : 'Navigation shell and route entry are active. Feature workflows and Supabase integration will be implemented in subsequent phases.'}
+                : 'This module is part of the AssetLoop workspace. Its interactive workflow is being prepared for the next build phase.'}
             </p>
           </div>
 
@@ -71,7 +71,7 @@ export function RoutePlaceholder({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/app')}
             className="shrink-0"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
