@@ -1,3 +1,4 @@
+import type { ElementType, ReactNode } from 'react'
 import {
   Activity,
   ArrowDownUp,
@@ -7,8 +8,6 @@ import {
   Bell,
   Building2,
   CalendarDays,
-  CheckCircle2,
-  ChevronRight,
   CircleHelp,
   Clock3,
   Download,
@@ -41,7 +40,7 @@ function PageHeading({
   eyebrow: string
   title: string
   description: string
-  action?: React.ReactNode
+  action?: ReactNode
 }) {
   return (
     <div className="flex flex-col gap-5 border-b border-[#2b2b2b]/20 pb-7 sm:flex-row sm:items-end sm:justify-between">
@@ -99,7 +98,7 @@ function EmptyState({
   description,
   footnote,
 }: {
-  icon: React.ElementType
+  icon: ElementType
   title: string
   description: string
   footnote?: string
