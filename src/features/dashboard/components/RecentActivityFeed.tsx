@@ -163,7 +163,7 @@ export function RecentActivityFeed({
             Showing {filteredItems.length} of {items.length} demo events
           </span>
           <Link
-            to="/requests"
+            to="/app/requests"
             className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
           >
             Open Requests
