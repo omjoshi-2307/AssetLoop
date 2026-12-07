@@ -117,7 +117,7 @@ export function RecentAssetListings({
                     variant="outline"
                     size="xs"
                     onClick={onClearSearch}
-                    className="gap-1 border-[#8db4d6] bg-[#d6e6f2] text-[#334155] hover:bg-white"
+                    className="gap-1 border-[#0f1e3a] bg-[#1e2f4f]/[0.08] text-[#0f1e3a] hover:bg-white"
                   >
                     Search: &ldquo;{searchQuery.trim()}&rdquo;
                     <X className="size-3" aria-hidden="true" />
@@ -254,7 +254,7 @@ export function RecentAssetListings({
                         </TableCell>
                         <TableCell>
                           <div className="flex w-28 items-center gap-2">
-                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#d6e6f2]">
+                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#1e2f4f]/[0.08]">
                               <div
                                 className={cn(
                                   'h-full rounded-full',
@@ -399,7 +399,7 @@ export function RecentAssetListings({
                       {selectedAsset.utilizationPct}%
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#d6e6f2]">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#1e2f4f]/[0.08]">
                     <div
                       className="h-full rounded-full bg-primary"
                       style={{ width: `${selectedAsset.utilizationPct}%` }}
