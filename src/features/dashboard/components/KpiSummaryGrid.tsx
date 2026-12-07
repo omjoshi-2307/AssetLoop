@@ -8,8 +8,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
-import type { KpiAccent, OverviewKpi } from '@/features/dashboard/types'
-import { cn } from '@/lib/utils'
+import type { OverviewKpi } from '@/features/dashboard/types'
 
 interface KpiSummaryGridProps {
   items: readonly OverviewKpi[]
@@ -22,78 +21,40 @@ const KPI_ICONS: Record<OverviewKpi['id'], LucideIcon> = {
   'pending-requests': Clock3,
 }
 
-const ACCENT_STYLES: Record<
-  KpiAccent,
-  { iconWrap: string; trendBadge: string; topBar: string }
-> = {
-  primary: {
-    iconWrap: 'bg-[#2b2b2b]/[0.08] text-[#2b2b2b] border-[#0d0d0d]',
-    trendBadge: 'text-primary',
-    topBar: 'bg-primary',
-  },
-  success: {
-    iconWrap: 'bg-[#2b2b2b]/[0.08] text-[#2b2b2b] border-[#0d0d0d]',
-    trendBadge: 'text-[#2b2b2b]',
-    topBar: 'bg-success',
-  },
-  teal: {
-    iconWrap: 'bg-[#2b2b2b]/[0.08] text-[#2b2b2b] border-[#0d0d0d]',
-    trendBadge: 'text-teal',
-    topBar: 'bg-teal',
-  },
-  warning: {
-    iconWrap: 'bg-white text-[#2b2b2b] border-[#2b2b2b]/[0.16]',
-    trendBadge: 'text-[#2b2b2b]',
-    topBar: 'bg-warning',
-  },
-}
-
-/**
- * Responsive 4-card executive KPI grid for fleet scale, availability, rentals, and pending queue.
- */
+/** Compact KPI cards with consistent monochrome hierarchy and clear destinations. */
 export function KpiSummaryGrid({ items }: KpiSummaryGridProps) {
   return (
-    <section aria-label="Key asset metrics">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section aria-label="Key workspace metrics">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {items.map((item) => {
           const Icon = KPI_ICONS[item.id]
-          const style = ACCENT_STYLES[item.accent]
+          const targetPath = item.targetPath.startsWith('/app')
+            ? item.targetPath
+            : '/app' + item.targetPath
 
           return (
             <Card
               key={item.id}
-              className="relative gap-0 overflow-hidden border border-border bg-card py-0 shadow-xs ring-0 transition-colors hover:border-[#0d0d0d]"
+              className="h-full border border-[#2b2b2b]/20 bg-[#e6e6e6] py-0 shadow-none transition-colors hover:border-[#2b2b2b]/50"
             >
-              <div className={cn('h-1 w-full', style.topBar)} aria-hidden="true" />
-              <CardContent className="flex flex-1 flex-col justify-between p-5">
+              <CardContent className="flex h-full flex-col p-4 sm:p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {item.label}
-                    </p>
-                    <p className="mt-2 text-3xl font-semibold tracking-tight text-foreground tabular-nums">
-                      {item.value}
-                    </p>
-                  </div>
-                  <div
-                    className={cn(
-                      'flex size-10 shrink-0 items-center justify-center rounded-lg border',
-                      style.iconWrap,
-                    )}
-                  >
-                    <Icon className="size-5" aria-hidden="true" />
-                  </div>
-                </div>
-
-                <p className="mt-3 text-xs text-muted-foreground">{item.subtext}</p>
-
-                <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3 text-xs">
-                  <span className={cn('truncate font-medium', style.trendBadge)}>
-                    {item.trend}
+                  <p className="text-sm font-medium text-[#2b2b2b]">{item.label}</p>
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#2b2b2b]/[0.08] text-[#0d0d0d]">
+                    <Icon className="size-[18px]" aria-hidden="true" />
                   </span>
+                </div>
+                <p className="mt-3 text-3xl font-semibold tracking-tight text-[#0d0d0d] tabular-nums">
+                  {item.value}
+                </p>
+                <p className="mt-1 min-h-8 text-xs leading-5 text-[#2b2b2b]">
+                  {item.subtext}
+                </p>
+                <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#2b2b2b]/15 pt-3 text-xs">
+                  <span className="truncate font-medium text-[#2b2b2b]">{item.trend}</span>
                   <Link
-                    to={item.targetPath}
-                    className="inline-flex shrink-0 items-center gap-1 font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-primary"
+                    to={targetPath}
+                    className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#0d0d0d] hover:underline"
                   >
                     {item.actionLabel}
                     <ArrowUpRight className="size-3.5" aria-hidden="true" />
