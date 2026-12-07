@@ -70,10 +70,10 @@ export function OverviewPage() {
             Live data is not connected yet.
           </h2>
           <p className="mt-3 text-sm leading-7 text-[#2b2b2b]">
-            This workspace currently has no connected asset, request or booking records. Sample data has been removed. Once the backend workflows are connected, this overview will display information from your organization.
+            Asset, request and booking information will appear here once this workspace is connected to its live data services.
           </p>
           <p className="mt-4 text-xs font-medium text-[#2b2b2b]">
-            No sample records · No fabricated metrics · No simulated activity
+            Live organization data only
           </p>
         </div>
       </section>
