@@ -33,6 +33,7 @@ src/
 ├── components/
 │   ├── layout/
 │   │   ├── AppHeader.tsx
+│   │   ├── AppFooter.tsx
 │   │   ├── AppSidebar.tsx
 │   │   ├── RootLayout.tsx
 │   │   └── RoutePlaceholder.tsx
@@ -65,9 +66,10 @@ Feature folders are introduced when implementation begins. The architecture docu
 - \`src/main.tsx\` bootstraps the React application.
 - \`src/app/App.tsx\` composes the application-level providers and router.
 - \`src/app/router.tsx\` defines the React Router route tree.
-- \`src/components/layout/RootLayout.tsx\` provides the shared shell and renders child routes through the router outlet.
-- \`src/components/layout/AppSidebar.tsx\` provides primary navigation, including the responsive mobile navigation experience.
-- \`src/components/layout/AppHeader.tsx\` provides the route-aware header and dashboard-level controls.
+- \`src/components/layout/RootLayout.tsx\` provides the shared top-navigation shell, content canvas, and footer.
+- \`src/components/layout/AppHeader.tsx\` provides the brand masthead, responsive primary navigation, overview filtering, and notification empty state.
+- \`src/components/layout/AppFooter.tsx\` provides the consistent workspace footer.
+- \`src/components/layout/RoutePlaceholder.tsx\` provides honest module empty states until domain workflows are implemented.
 - \`src/config/navigation.ts\` stores shared route and navigation metadata.
 
 ### Current routes
@@ -98,22 +100,19 @@ Current behavior is client-side:
 
 There are no current marketplace API requests or persistent mutations. Demo values must be clearly treated as sample data and must not be presented as live business metrics.
 
-## 6. Design system — Sapphire & Slate
+## 6. Design system — AssetLoop Monochrome
 
-Design tokens are defined in \`src/styles/globals.css\` and exposed to Tailwind CSS v4 through the theme configuration.
+The current approved palette is intentionally restrained and defined in \`src/styles/globals.css\`.
 
 | Token | Value | Usage |
 | --- | --- | --- |
-| Navy | \`#101B33\` | Navigation and strong structural surfaces |
-| Primary blue | \`#2563EB\` | Primary actions and active states |
-| Teal | \`#0F766E\` | Reuse and matching accents |
-| Canvas | \`#F8FAFC\` | Main application background |
-| Border | \`#E2E8F0\` | Dividers and control boundaries |
-| Muted text | \`#64748B\` | Supporting information |
-| Success | \`#16A34A\` | Positive or available states |
-| Warning | \`#F59E0B\` | Pending or attention states |
+| Primary black | \`#0d0d0d\` | Primary actions, strong text, active navigation |
+| Secondary charcoal | \`#2b2b2b\` | Supporting text, borders, secondary surfaces |
+| Light surface | \`#e6e6e6\` | Main canvas and light surfaces |
 
-Use the semantic CSS variables and existing UI primitives instead of scattering arbitrary color values. Keep layouts responsive, keyboard-accessible, and readable at mobile widths.
+The public site and workspace share one AssetLoop symbol and wordmark. The workspace uses a brand masthead, a dedicated horizontal primary-navigation row on wide screens, a mobile navigation drawer, a spacious content canvas, and a consistent footer. Module pages use editorial empty states until real workflows exist; do not add fabricated activity, inventory, or status records.
+
+Use strong text/surface contrast, clear focus states, semantic navigation, and responsive spacing. Avoid decorative gradients, glass effects, crowded navigation, and unnecessary animation.
 
 ## 7. Environment and Supabase boundary
 
