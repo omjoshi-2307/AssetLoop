@@ -7,6 +7,7 @@ import {
   CircleDot,
   Clock3,
   Layers3,
+  Menu,
   ShieldCheck,
   Sparkles,
   Wallet,
@@ -16,6 +17,7 @@ import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { AssetLoopBrand } from '@/components/brand/AssetLoopBrand'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 
 const utilizationPaths = [
   {
@@ -63,17 +65,34 @@ export function LandingPage() {
             <AssetLoopBrand />
           </Link>
 
-          <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
-            <a href="#how-it-works" className="text-sm font-medium text-[#2b2b2b] transition-colors hover:text-[#0d0d0d]">How it works</a>
-            <a href="#utilization" className="text-sm font-medium text-[#2b2b2b] transition-colors hover:text-[#0d0d0d]">Utilization paths</a>
-            <a href="#smartmatch" className="text-sm font-medium text-[#2b2b2b] transition-colors hover:text-[#0d0d0d]">SmartMatch</a>
+          <nav className="hidden items-center gap-7 lg:flex" aria-label="Main navigation">
+            <a href="#how-it-works" className="text-xs font-semibold text-[#2b2b2b] transition-colors hover:text-[#0d0d0d]">How it works</a>
+            <a href="#utilization" className="text-xs font-semibold text-[#2b2b2b] transition-colors hover:text-[#0d0d0d]">Utilization paths</a>
+            <a href="#smartmatch" className="text-xs font-semibold text-[#2b2b2b] transition-colors hover:text-[#0d0d0d]">SmartMatch</a>
           </nav>
 
           <div className="flex items-center gap-2">
-            <Link to="/app" className="hidden rounded-lg px-3 py-2 text-sm font-medium text-[#2b2b2b] transition-colors hover:bg-[#2b2b2b]/[0.08] hover:text-[#0d0d0d] sm:inline-flex">Sign in</Link>
-            <Link to="/app" className={buttonVariants({ size: 'lg', className: 'h-10 rounded-lg px-4' })}>
+            <Link to="/app" className="hidden rounded-md px-3 py-2 text-xs font-semibold text-[#2b2b2b] transition-colors hover:bg-[#2b2b2b]/[0.08] hover:text-[#0d0d0d] sm:inline-flex">Sign in</Link>
+            <Link to="/app" className={buttonVariants({ size: 'lg', className: 'h-10 rounded-md px-4 text-xs' })}>
               Open workspace <ArrowUpRight className="size-4" />
             </Link>
+            <Sheet>
+              <SheetTrigger render={<button type="button" aria-label="Open site navigation" className="inline-flex size-10 items-center justify-center rounded-md border border-[#2b2b2b]/20 text-[#0d0d0d] lg:hidden" />}>
+                <Menu className="size-4" />
+              </SheetTrigger>
+              <SheetContent side="right" className="w-[min(88vw,340px)] border-l border-[#2b2b2b]/15 bg-[#e6e6e6] p-0 text-[#0d0d0d]">
+                <SheetHeader className="border-b border-[#2b2b2b]/15 px-5 py-5">
+                  <SheetTitle><AssetLoopBrand /></SheetTitle>
+                  <SheetDescription className="text-[#2b2b2b]">Explore the AssetLoop platform</SheetDescription>
+                </SheetHeader>
+                <nav aria-label="Mobile main navigation" className="flex flex-col gap-1 p-4">
+                  <a href="#how-it-works" className="rounded-md px-3 py-3 text-sm font-medium text-[#2b2b2b] hover:bg-[#2b2b2b]/10">How it works</a>
+                  <a href="#utilization" className="rounded-md px-3 py-3 text-sm font-medium text-[#2b2b2b] hover:bg-[#2b2b2b]/10">Utilization paths</a>
+                  <a href="#smartmatch" className="rounded-md px-3 py-3 text-sm font-medium text-[#2b2b2b] hover:bg-[#2b2b2b]/10">SmartMatch</a>
+                  <Link to="/app" className="mt-2 rounded-md bg-[#0d0d0d] px-3 py-3 text-sm font-semibold text-[#e6e6e6]">Open workspace</Link>
+                </nav>
+              </SheetContent>
+            </Sheet>
           </div>
         </div>
       </header>
@@ -235,10 +254,32 @@ export function LandingPage() {
       </section>
 
       <footer className="border-t border-[#2b2b2b]/[0.16] bg-[#e6e6e6]">
-        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 sm:px-8 md:flex-row md:items-center md:justify-between">
-          <Link to="/" className="flex items-center gap-3"><AssetLoopBrand /></Link>
-          <p className="text-xs text-[#2b2b2b]">Make every asset work harder.</p>
-          <p className="text-xs text-[#2b2b2b]">© {new Date().getFullYear()} AssetLoop. Built for smarter resource utilization.</p>
+        <div className="mx-auto grid max-w-7xl gap-8 px-5 py-10 sm:px-8 md:grid-cols-[1.3fr_1fr_1fr]">
+          <div>
+            <Link to="/" className="inline-flex"><AssetLoopBrand /></Link>
+            <p className="mt-4 max-w-xs text-xs leading-6 text-[#2b2b2b]">A business-first ecosystem for putting underused equipment and infrastructure back to work.</p>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#2b2b2b]">Explore</p>
+            <div className="mt-4 flex flex-col items-start gap-3 text-xs font-medium text-[#2b2b2b]">
+              <a href="#how-it-works" className="hover:text-[#0d0d0d]">How it works</a>
+              <a href="#utilization" className="hover:text-[#0d0d0d]">Utilization paths</a>
+              <a href="#smartmatch" className="hover:text-[#0d0d0d]">SmartMatch</a>
+            </div>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#2b2b2b]">Workspace</p>
+            <div className="mt-4 flex flex-col items-start gap-3 text-xs font-medium text-[#2b2b2b]">
+              <Link to="/app" className="hover:text-[#0d0d0d]">Open workspace</Link>
+              <span>RENT · SELL · REUSE</span>
+            </div>
+          </div>
+        </div>
+        <div className="border-t border-[#2b2b2b]/[0.16]">
+          <div className="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-4 text-[11px] text-[#2b2b2b] sm:px-8 md:flex-row md:items-center md:justify-between">
+            <span>© {new Date().getFullYear()} AssetLoop. All rights reserved.</span>
+            <span>Make every asset work harder.</span>
+          </div>
         </div>
       </footer>
     </main>
