@@ -10,7 +10,7 @@ import {
   type AssetCategory, type AssetCondition, type Requirement, type UtilizationPath,
 } from './domain'
 import { updateWorkspaceState, useWorkspaceState } from './store'
-import { createAssetListing, createRequirementRecord, createAssetRequest, fetchOwnerRequests, decideOwnerRequest, createOwnerBooking, fetchOwnerBookings, updateOwnerBooking, type OwnerRequest, type OwnerBooking } from './api'
+import { fetchSharedAssets, createAssetListing, createRequirementRecord, createAssetRequest, fetchOwnerRequests, decideOwnerRequest, createOwnerBooking, fetchOwnerBookings, updateOwnerBooking, type OwnerRequest, type OwnerBooking } from './api'
 
 const fieldClass = 'h-10 w-full min-w-0 border border-[#2b2b2b]/25 bg-white px-3 text-xs text-[#0d0d0d] outline-none placeholder:text-[#2b2b2b]/55 focus:border-[#0d0d0d]'
 const buttonClass = 'inline-flex h-10 items-center justify-center gap-2 bg-[#0d0d0d] px-4 text-xs font-semibold text-[#e6e6e6] transition-colors hover:bg-[#2b2b2b] disabled:cursor-not-allowed disabled:opacity-40'
@@ -153,10 +153,21 @@ export function SmartMatchPage() {
         ...input, title: input.title.trim(), location: input.location.trim(),
         requesterName: input.requesterName.trim(), requesterEmail: input.requesterEmail.trim(),
       })
-      updateWorkspaceState((current) => ({ ...current, requirements: [created, ...current.requirements] }))
+      const dateMatchedAssets = await fetchSharedAssets(created.startDate, created.endDate)
+      const localDrafts = state.assets.filter((asset) => asset.storageScope !== 'shared')
+      const matchingAssets = [...dateMatchedAssets, ...localDrafts]
+      updateWorkspaceState((current) => ({
+        ...current,
+        requirements: [created, ...current.requirements],
+        assets: [...dateMatchedAssets, ...current.assets.filter((asset) => asset.storageScope !== 'shared')],
+      }))
       setRequirement(created)
-      setMatches(matchRequirement(created, { ...state, requirements: [created, ...state.requirements] }))
-      setNotice('Requirement saved. Matching against published marketplace listings.')
+      setMatches(matchRequirement(created, {
+        ...state,
+        requirements: [created, ...state.requirements],
+        assets: matchingAssets,
+      }))
+      setNotice('Requirement saved. Availability has been checked for the exact dates you selected.')
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'The requirement could not be saved. Please try again.')
     } finally { setSubmitting(false) }
