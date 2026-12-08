@@ -10,7 +10,7 @@ import {
   type AssetCategory, type AssetCondition, type Requirement, type UtilizationPath,
 } from './domain'
 import { updateWorkspaceState, useWorkspaceState } from './store'
-import { createAssetListing, createRequirementRecord, createAssetRequest } from './api'
+import { createAssetListing, createRequirementRecord, createAssetRequest, fetchOwnerRequests, decideOwnerRequest, type OwnerRequest } from './api'
 
 const fieldClass = 'h-10 w-full min-w-0 border border-[#2b2b2b]/25 bg-white px-3 text-xs text-[#0d0d0d] outline-none placeholder:text-[#2b2b2b]/55 focus:border-[#0d0d0d]'
 const buttonClass = 'inline-flex h-10 items-center justify-center gap-2 bg-[#0d0d0d] px-4 text-xs font-semibold text-[#e6e6e6] transition-colors hover:bg-[#2b2b2b] disabled:cursor-not-allowed disabled:opacity-40'
@@ -46,6 +46,7 @@ export function AssetsPage() {
   const [open, setOpen] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
+  const [ownerAccessKey, setOwnerAccessKey] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [form, setForm] = useState({
     title: '', description: '', category: 'Computing equipment' as AssetCategory,
@@ -61,13 +62,14 @@ export function AssetsPage() {
     if (!validation.valid || submitting) return
     setSubmitting(true)
     try {
-      const asset = await createAssetListing({
+      const created = await createAssetListing({
         ...input, title: input.title.trim(), description: input.description.trim(),
         location: input.location.trim(), contactName: input.contactName.trim(),
         contactEmail: input.contactEmail.trim(),
       })
-      updateWorkspaceState((current) => ({ ...current, assets: [asset, ...current.assets] }))
-      setMessage('Asset listing published to the shared marketplace.')
+      updateWorkspaceState((current) => ({ ...current, assets: [created.asset, ...current.assets] }))
+      setOwnerAccessKey(created.ownerAccessKey)
+      setMessage('Asset listing published. Save the owner access key now; it is shown only once.')
       setOpen(false)
       setForm({ title: '', description: '', category: 'Computing equipment', path: 'RENT', quantity: '1', condition: 'Good', location: '', price: '', currency: 'INR', availableFrom: today(), availableTo: today(), contactName: '', contactEmail: '' })
     } catch (error) {
@@ -78,6 +80,7 @@ export function AssetsPage() {
     <PageHeading eyebrow="AssetLoop / Operations" title="Published assets" description="Browse active business resources available across the shared AssetLoop marketplace. Owner-only listing controls are not enabled in this no-account version." action={<button className={buttonClass} onClick={() => setOpen((value) => !value)}><Plus className="size-4" /> Add asset</button>} />
     <Notice>Published listings are saved in the shared AssetLoop database. Owner contact details are kept out of public marketplace responses.</Notice>
     {message ? <p role="status" className="text-xs font-semibold text-[#0d0d0d]">{message}</p> : null}
+    {ownerAccessKey ? <section className="space-y-3 border border-[#2b2b2b]/30 p-5"><h2 className="text-sm font-semibold text-[#0d0d0d]">Your one-time owner access key</h2><p className="text-xs leading-5 text-[#2b2b2b]">This key controls requests for the listing you just created. Anyone who has it can approve or decline those requests. Store it somewhere private; AssetLoop cannot show it again.</p><code className="block break-all bg-[#e6e6e6] p-3 text-xs text-[#0d0d0d]">{ownerAccessKey}</code><div className="flex flex-wrap gap-2"><button className={buttonClass} onClick={() => navigator.clipboard.writeText(ownerAccessKey)}>Copy owner key</button><button className={quietButtonClass} onClick={() => setOwnerAccessKey('')}>I saved it</button></div></section> : null}
     {open ? <form onSubmit={submit} className="space-y-5 border border-[#2b2b2b]/25 p-5 sm:p-7">
       <div><h2 className="text-lg font-semibold text-[#0d0d0d]">Create an asset listing</h2><p className="mt-1 text-xs text-[#2b2b2b]">Describe the resource and how another business can use it.</p></div>
       <div className="grid gap-4 sm:grid-cols-2">
