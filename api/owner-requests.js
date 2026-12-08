@@ -1,0 +1,111 @@
+import {
+  getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString,
+  verifyOwnerAccessKey,
+} from './_lib/backend.js'
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+function ownerToken(req) {
+  const authorization = req.headers?.authorization || req.headers?.Authorization || ''
+  const match = /^Bearer ([A-Za-z0-9_-]{40,})$/.exec(authorization)
+  return match?.[1] || ''
+}
+
+async function authorizeOwner(db, req, assetId) {
+  const token = ownerToken(req)
+  if (!token || !UUID_PATTERN.test(assetId || '')) return null
+
+  const { data, error } = await db
+    .from('asset_listings')
+    .select('id,owner_access_token_hash')
+    .eq('id', assetId)
+    .maybeSingle()
+
+  if (error) throw error
+  if (!data?.owner_access_token_hash ||
+      !verifyOwnerAccessKey(token, data.owner_access_token_hash)) return null
+  return data
+}
+
+export default async function handler(req, res) {
+  try {
+    const db = getDatabase()
+
+    if (req.method === 'GET') {
+      const url = new URL(req.url, 'https://assetloop.invalid')
+      const assetId = cleanString(url.searchParams.get('assetId'), 64)
+      const owner = await authorizeOwner(db, req, assetId)
+      if (!owner) return sendJson(res, 401, { error: 'A valid owner access key is required.' })
+
+      const { data, error } = await db
+        .from('asset_requests')
+        .select('id,asset_id,requirement_id,quantity,start_date,end_date,message,status,created_at,requirements(title,location,requester_name,requester_email,notes)')
+        .eq('asset_id', owner.id)
+        .order('created_at', { ascending: false })
+        .limit(100)
+
+      if (error) throw error
+      return sendJson(res, 200, { data: data.map((row) => ({
+        id: row.id,
+        assetId: row.asset_id,
+        requirementId: row.requirement_id,
+        quantity: row.quantity,
+        startDate: row.start_date,
+        endDate: row.end_date,
+        message: row.message,
+        status: row.status[0].toUpperCase() + row.status.slice(1),
+        createdAt: row.created_at,
+        requester: row.requirements ? {
+          requirementTitle: row.requirements.title,
+          location: row.requirements.location,
+          name: row.requirements.requester_name,
+          email: row.requirements.requester_email,
+          notes: row.requirements.notes,
+        } : null,
+      })) })
+    }
+
+    if (req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST'])
+
+    const body = readJsonBody(req)
+    const assetId = cleanString(body.assetId, 64)
+    const requestId = cleanString(body.requestId, 64)
+    const decision = cleanString(body.decision, 16)
+
+    if (!UUID_PATTERN.test(requestId) || !['approve', 'decline'].includes(decision)) {
+      return sendJson(res, 400, { error: 'A valid request ID and decision are required.' })
+    }
+
+    const owner = await authorizeOwner(db, req, assetId)
+    if (!owner) return sendJson(res, 401, { error: 'A valid owner access key is required.' })
+
+    const nextStatus = decision === 'approve' ? 'approved' : 'declined'
+    const { data, error } = await db
+      .from('asset_requests')
+      .update({ status: nextStatus })
+      .eq('id', requestId)
+      .eq('asset_id', owner.id)
+      .eq('status', 'pending')
+      .select('id,asset_id,requirement_id,quantity,start_date,end_date,message,status,created_at')
+      .maybeSingle()
+
+    if (error) throw error
+    if (!data) {
+      return sendJson(res, 409, { error: 'This request is no longer pending or does not belong to this listing.' })
+    }
+
+    return sendJson(res, 200, { data: {
+      id: data.id,
+      assetId: data.asset_id,
+      requirementId: data.requirement_id,
+      quantity: data.quantity,
+      startDate: data.start_date,
+      endDate: data.end_date,
+      message: data.message,
+      status: data.status[0].toUpperCase() + data.status.slice(1),
+      createdAt: data.created_at,
+    } })
+  } catch {
+    return sendJson(res, 500, { error: 'The owner request operation could not be completed.' })
+  }
+}
