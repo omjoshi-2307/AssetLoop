@@ -1,0 +1,65 @@
+import type {
+  AssetListing,
+  AssetRequest,
+  Requirement,
+} from './domain'
+
+type ApiError = { error?: string }
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: {
+      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...init?.headers,
+    },
+  })
+
+  const payload = await response.json() as T & ApiError
+  if (!response.ok) {
+    throw new Error(payload.error || 'The server could not complete this request.')
+  }
+  return payload
+}
+
+export type NewAsset = Omit<AssetListing, 'id' | 'availableQuantity' | 'createdAt' | 'storageScope'>
+export type NewRequirement = Omit<Requirement, 'id' | 'createdAt'>
+export type NewAssetRequest = Omit<AssetRequest, 'id' | 'status' | 'createdAt'>
+
+export async function fetchSharedAssets(): Promise<AssetListing[]> {
+  const result = await request<{ data: AssetListing[] }>('/api/assets')
+  return result.data
+}
+
+export async function createAssetListing(input: NewAsset): Promise<AssetListing> {
+  const result = await request<{ data: AssetListing }>('/api/assets', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+  return {
+    ...result.data,
+    contactName: input.contactName,
+    contactEmail: input.contactEmail,
+    storageScope: 'shared',
+  }
+}
+
+export async function createRequirementRecord(input: NewRequirement): Promise<Requirement> {
+  const result = await request<{ data: Omit<Requirement, 'requesterName' | 'requesterEmail'> }>('/api/requirements', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+  return {
+    ...result.data,
+    requesterName: input.requesterName,
+    requesterEmail: input.requesterEmail,
+  }
+}
+
+export async function createAssetRequest(input: NewAssetRequest): Promise<AssetRequest> {
+  const result = await request<{ data: AssetRequest }>('/api/requests', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+  return result.data
+}
