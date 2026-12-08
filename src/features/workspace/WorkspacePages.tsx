@@ -93,7 +93,7 @@ export function AssetsPage() {
     </form> : null}
     <section className="space-y-4"><div className="flex items-end justify-between"><div><h2 className="text-base font-semibold text-[#0d0d0d]">Your inventory</h2><p className="mt-1 text-xs text-[#2b2b2b]">{state.assets.length} listing{state.assets.length === 1 ? '' : 's'} stored locally</p></div></div>
       {state.assets.length === 0 ? <Empty title="No assets listed yet" detail="Add your first underused business resource. It will become available to SmartMatch and the marketplace in this browser." /> :
-      <div className="divide-y divide-[#2b2b2b]/15 border-y border-[#2b2b2b]/20">{state.assets.map((asset) => <article key={asset.id} className="grid gap-3 py-5 sm:grid-cols-[1fr_auto]"><div><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-[#0d0d0d]">{asset.title}</h3><Status>{asset.path}</Status><Status>{asset.condition}</Status></div><p className="mt-2 text-xs leading-5 text-[#2b2b2b]">{asset.description}</p><p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#2b2b2b]"><span>{asset.category}</span><span>{asset.quantity} units</span><span><MapPin className="mr-1 inline size-3" />{asset.location}</span><span>{asset.availableFrom} – {asset.availableTo}</span></p></div><div className="flex items-start gap-3 sm:flex-col sm:items-end"><p className="text-sm font-semibold text-[#0d0d0d]">{formatMoney(asset.price, asset.currency)} <span className="text-[10px] font-normal text-[#2b2b2b]">/ unit</span></p><button className={quietButtonClass} onClick={() => updateWorkspaceState((current) => ({ ...current, assets: current.assets.filter((item) => item.id !== asset.id) }))}>Remove</button></div></article>)}</div>}
+      <div className="divide-y divide-[#2b2b2b]/15 border-y border-[#2b2b2b]/20">{state.assets.map((asset) => <article key={asset.id} className="grid gap-3 py-5 sm:grid-cols-[1fr_auto]"><div><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-[#0d0d0d]">{asset.title}</h3><Status>{asset.path}</Status><Status>{asset.condition}</Status></div><p className="mt-2 text-xs leading-5 text-[#2b2b2b]">{asset.description}</p><p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#2b2b2b]"><span>{asset.category}</span><span>{asset.quantity} units</span><span><MapPin className="mr-1 inline size-3" />{asset.location}</span><span>{asset.availableFrom} – {asset.availableTo}</span></p></div><div className="flex items-start gap-3 sm:flex-col sm:items-end"><p className="text-sm font-semibold text-[#0d0d0d]">{formatMoney(asset.price, asset.currency)} <span className="text-[10px] font-normal text-[#2b2b2b]">/ unit</span></p><button className={quietButtonClass} disabled={state.requests.some((request) => request.assetId === asset.id) || state.bookings.some((booking) => booking.assetId === asset.id)} title="Listings linked to requests or bookings cannot be removed." onClick={() => updateWorkspaceState((current) => ({ ...current, assets: current.assets.filter((item) => item.id !== asset.id) }))}>Remove</button></div></article>)}</div>}
     </section>
   </div>
 }
@@ -193,13 +193,19 @@ export function RequestsPage() {
       if (status !== 'Approved' || request.status !== 'Pending') return { ...current, requests: updated }
       const asset = current.assets.find((item) => item.id === request.assetId)
       if (!asset) return current
+      if (asset.path !== 'RENT' && asset.quantity < request.quantity) return current
       const booking: Booking | null = asset.path === 'RENT' ? {
         id: createId(), requestId: request.id, assetId: request.assetId,
         requirementId: request.requirementId, quantity: request.quantity,
         startDate: request.startDate, endDate: request.endDate,
         status: request.startDate > today() ? 'Upcoming' : 'Active', createdAt: new Date().toISOString(),
       } : null
-      return { ...current, requests: updated, bookings: booking ? [booking, ...current.bookings] : current.bookings }
+      const assets = asset.path === 'RENT' ? current.assets : current.assets.map((item) =>
+        item.id === asset.id
+          ? { ...item, quantity: item.quantity - request.quantity, availableQuantity: Math.max(0, item.availableQuantity - request.quantity) }
+          : item,
+      )
+      return { ...current, assets, requests: updated, bookings: booking ? [booking, ...current.bookings] : current.bookings }
     })
   }
   return <div className="space-y-8"><PageHeading eyebrow="AssetLoop / Operations" title="Requests" description="Track resource enquiries from submission to decision. Approving a RENT request creates a booking with the agreed quantity and dates." action={<Link to="/app/smartmatch" className={quietButtonClass}>Create requirement <Sparkles className="size-3.5" /></Link>} />
