@@ -1,0 +1,91 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  getAvailableQuantity,
+  matchRequirement,
+  overlaps,
+  validateAsset,
+  validateRequirement,
+} from '../src/features/workspace/domain.ts'
+
+const asset = {
+  id: 'asset-1',
+  title: 'Portable projector',
+  description: 'HD projector',
+  category: 'Computing equipment',
+  path: 'RENT',
+  quantity: 5,
+  availableQuantity: 5,
+  condition: 'Good',
+  location: 'Pune',
+  price: 500,
+  currency: 'INR',
+  availableFrom: '2026-12-01',
+  availableTo: '2027-01-31',
+  contactName: 'Demo Contact',
+  contactEmail: 'owner@example.com',
+  createdAt: '2026-12-01T00:00:00.000Z',
+}
+
+const requirement = {
+  id: 'requirement-1',
+  title: 'Projector for workshop',
+  category: 'Computing equipment',
+  path: 'RENT',
+  quantity: 2,
+  location: 'Pune',
+  budget: 1200,
+  currency: 'INR',
+  startDate: '2026-12-15',
+  endDate: '2026-12-17',
+  notes: '',
+  requesterName: 'Requester',
+  requesterEmail: 'requester@example.com',
+  createdAt: '2026-12-02T00:00:00.000Z',
+}
+
+test('date ranges overlap inclusively', () => {
+  assert.equal(overlaps('2026-12-01', '2026-12-10', '2026-12-10', '2026-12-12'), true)
+  assert.equal(overlaps('2026-12-01', '2026-12-09', '2026-12-10', '2026-12-12'), false)
+})
+
+test('asset validation rejects invalid quantities and email addresses', () => {
+  const result = validateAsset({ ...asset, quantity: 0, contactEmail: 'not-an-email' })
+  assert.equal(result.valid, false)
+  assert.ok(result.errors.quantity)
+  assert.ok(result.errors.contactEmail)
+})
+
+test('requirement validation rejects reversed date ranges', () => {
+  const result = validateRequirement({ ...requirement, startDate: '2026-12-20', endDate: '2026-12-10' })
+  assert.equal(result.valid, false)
+  assert.ok(result.errors.endDate)
+})
+
+test('available quantity subtracts overlapping confirmed reservations', () => {
+  const bookings = [{
+    id: 'booking-1',
+    requestId: 'request-1',
+    assetId: asset.id,
+    requirementId: requirement.id,
+    quantity: 3,
+    startDate: '2026-12-16',
+    endDate: '2026-12-18',
+    status: 'Upcoming',
+    createdAt: '2026-12-02T00:00:00.000Z',
+  }]
+  assert.equal(getAvailableQuantity(asset, bookings, requirement.startDate, requirement.endDate), 2)
+  assert.equal(getAvailableQuantity(asset, bookings, requirement.startDate, '2027-02-01'), 0)
+})
+
+test('SmartMatch ranks a listing that satisfies the full requirement', () => {
+  const results = matchRequirement(requirement, { assets: [asset], requirements: [requirement], requests: [], bookings: [] })
+  assert.equal(results.length, 1)
+  assert.equal(results[0].score, 100)
+  assert.ok(results[0].reasons.includes('Quantity available'))
+})
+
+test('SmartMatch flags a total budget shortfall', () => {
+  const results = matchRequirement({ ...requirement, budget: 500 }, { assets: [asset], requirements: [], requests: [], bookings: [] })
+  assert.ok(results[0].warnings.includes('Price or currency needs review'))
+})
