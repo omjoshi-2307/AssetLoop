@@ -1,6 +1,6 @@
 import {
   getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString,
-  isEmail, isDate, isPositiveInteger, CATEGORIES, PATHS, CONDITIONS, toPublicAsset,
+  isEmail, isDate, isPositiveInteger, CATEGORIES, PATHS, CONDITIONS, toPublicAsset, createOwnerAccessKey,
 } from './_lib/backend.js'
 
 const PUBLIC_COLUMNS = 'id,title,description,category,path,quantity,available_quantity,condition,location,price,currency,available_from,available_to,status,created_at'
@@ -49,18 +49,23 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { error: 'The asset listing contains invalid or incomplete fields.' })
     }
 
+    const ownerAccess = createOwnerAccessKey()
     const { data, error } = await db
       .from('asset_listings')
       .insert({
         title, description, category, path, quantity, available_quantity: quantity,
         condition, location, price, currency, available_from: availableFrom,
         available_to: availableTo, contact_name: contactName, contact_email: contactEmail,
+        owner_access_token_hash: ownerAccess.hash,
       })
       .select(PUBLIC_COLUMNS)
       .single()
 
     if (error) throw error
-    return sendJson(res, 201, { data: toPublicAsset(data) })
+    return sendJson(res, 201, {
+      data: toPublicAsset(data),
+      ownerAccessKey: ownerAccess.token,
+    })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to process the asset listing.'
     const status = message.includes('Request body') || message.includes('JSON') ? 400 : 500
