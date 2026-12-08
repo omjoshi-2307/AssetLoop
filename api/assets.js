@@ -10,17 +10,23 @@ export default async function handler(req, res) {
     const db = getDatabase()
 
     if (req.method === 'GET') {
-      const { data, error } = await db
-        .from('asset_listings')
-        .select(PUBLIC_COLUMNS)
-        .eq('status', 'active')
-        .gt('available_quantity', 0)
-        .gte('available_to', new Date().toISOString().slice(0, 10))
-        .order('created_at', { ascending: false })
-        .limit(100)
+      const rawStartDate = req.query?.startDate
+      const rawEndDate = req.query?.endDate
+      const startDate = typeof rawStartDate === 'string' ? cleanString(rawStartDate, 10) : ''
+      const endDate = typeof rawEndDate === 'string' ? cleanString(rawEndDate, 10) : ''
+
+      if ((startDate && !isDate(startDate)) || (endDate && !isDate(endDate)) ||
+          Boolean(startDate) !== Boolean(endDate) || (startDate && endDate < startDate)) {
+        return sendJson(res, 400, { error: 'Provide a valid startDate and endDate range.' })
+      }
+
+      const { data, error } = await db.rpc('get_public_asset_listings', {
+        p_start_date: startDate || null,
+        p_end_date: endDate || null,
+      })
 
       if (error) throw error
-      return sendJson(res, 200, { data: data.map(toPublicAsset) })
+      return sendJson(res, 200, { data: (data || []).map(toPublicAsset) })
     }
 
     if (req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST'])
