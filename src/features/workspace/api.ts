@@ -25,7 +25,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export type NewAsset = Omit<AssetListing, 'id' | 'availableQuantity' | 'createdAt' | 'storageScope'>
-export interface OwnerRequest extends AssetRequest { requester: { requirementTitle: string; location: string; name: string; email: string; notes: string } | null; bookingId: string | null; bookingEligible: boolean }
+export interface OwnerRequest extends AssetRequest { requester: { requirementTitle: string; itemLabel: string | null; location: string; name: string; email: string; notes: string } | null; bookingId: string | null; bookingEligible: boolean }
 export interface OwnerBooking extends Booking { requester: { requirementTitle: string; location: string; name: string; email: string } | null }
 export type NewRequirement = Omit<Requirement, 'id' | 'createdAt' | 'items'> & { items: Array<Omit<RequirementItem, 'id'>> }
 export type NewAssetRequest = Omit<AssetRequest, 'id' | 'status' | 'createdAt'>
