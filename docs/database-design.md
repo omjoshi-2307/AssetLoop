@@ -10,7 +10,8 @@ Core requirements:
 - Persist asset listings and structured requirements.
 - Support RENT, SELL, and REUSE.
 - Calculate rental availability accurately.
-- Record requests and owner decisions.
+- Record supplier-specific partial requests and owner decisions.
+- Prevent approved quantities and aggregate supplier costs from exceeding an item's demand and budget.
 - Prevent over-allocation under concurrent operations using database row locks and atomic booking functions.
 - Keep public data separate from private operational data.
 - Avoid unrestricted browser-side mutations.
@@ -45,7 +46,15 @@ Applied fields:
 - `notes`, `requester_name`, `requester_email`, `created_at`.
 
 ### asset_requests
-A request references one listing and one parent requirement. New multi-item requests also reference `requirement_item_id`; legacy single-item requests keep this field null. It stores the selected item's quantity, shared dates, message, status and timestamp. Partial unique indexes prevent duplicate requests for the same listing/item while preserving the legacy uniqueness rule. Server-side submission rechecks path, category, condition, quantity, currency, budget and listing availability dates. Pending requests do not reserve inventory.
+A request references one listing and one parent requirement. New multi-item requests also reference `requirement_item_id`; legacy single-item requests keep this field null. The request quantity may be any positive integer up to the item's remaining demand and the selected listing's available quantity. Multiple listings can each receive a request for the same item, enabling supplier-by-supplier partial fulfilment. Partial unique indexes prevent duplicate requests for the same listing/item while preserving the legacy uniqueness rule. Server-side submission rechecks path, category, condition, quantity, currency, budget and listing availability dates. Pending requests do not count as confirmed fulfilment.
+
+### Partial fulfilment and owner approval
+- `public.approve_asset_request` locks the parent requirement item (or legacy requirement row) before reading approved allocations.
+- Approval is rejected if the new request would push aggregate approved quantity beyond the required quantity.
+- Aggregate approved supplier cost is checked against the item budget in the same transaction.
+- Pending requests do not count as fulfilled; only approved quantities contribute to the confirmed total.
+- The owner inbox reports approved quantity and remaining quantity across all suppliers.
+- Each approved RENT supplier request can create its own booking for that supplier's allocated quantity.
 
 ### bookings
 The table includes a unique request reference, listing and requirement references, quantity, dates and status. Approved RENT requests can be converted into bookings through `public.create_booking_for_approved_request`. The function locks the listing row, rechecks the approved request and date range, calculates the peak concurrent quantity of overlapping upcoming/active bookings for every day in the requested range, and inserts at most one booking per request. A unique request reference and idempotent existing-booking check prevent duplicate creation.
@@ -112,7 +121,7 @@ Current operations and remaining work:
 | Update or close listing | Requires a scoped owner action; not implemented |
 | POST `/api/requirements` | Shared date/contact validation, 1–20 item limit, and per-item category/path/quantity/condition/budget validation; parent and items inserted atomically — implemented |
 | POST `/api/requests` | Valid parent/item relationship, active listing, item-level path/category/condition/quantity/budget/currency fit and fresh server-side rental availability check — implemented |
-| Owner decision | One-time owner capability, pending-state conditional update — implemented |
+| Owner decision | One-time owner capability; pending-state decline and atomic item-locked approval with aggregate quantity/budget checks — implemented |
 | POST `/api/bookings` | Owner capability, approved RENT request, locked listing, overlapping quantity check, one booking per request — implemented |
 | GET `/api/bookings` | Owner capability, listing-scoped booking list — implemented |
 | PATCH `/api/bookings` | Owner capability and date-constrained upcoming/active/completed/cancelled transitions — implemented |
