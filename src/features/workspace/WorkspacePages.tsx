@@ -387,7 +387,8 @@ export function RequestsPage() {
     <div className="divide-y divide-[#2b2b2b]/15 border-y border-[#2b2b2b]/20">{state.requests.map((request) => {
       const asset = state.assets.find((item) => item.id === request.assetId)
       const requirement = state.requirements.find((item) => item.id === request.requirementId)
-      return <article key={request.id} className="space-y-3 py-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-sm font-semibold text-[#0d0d0d]">{asset?.title ?? 'Asset listing'}</h2><p className="mt-1 text-xs text-[#2b2b2b]">Requirement: {requirement?.title ?? 'Saved requirement'} · {request.quantity} unit(s)</p></div><Status>{request.status}</Status></div><p className="text-xs text-[#2b2b2b]">{request.startDate} – {request.endDate} · {request.message || 'No additional notes'}</p></article>
+      const requirementItem = requirement?.items?.find((item) => item.id === request.requirementItemId)
+      return <article key={request.id} className="space-y-3 py-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-sm font-semibold text-[#0d0d0d]">{asset?.title ?? 'Asset listing'}</h2><p className="mt-1 text-xs text-[#2b2b2b]">Requirement: {requirement?.title ?? 'Saved requirement'}{requirementItem ? ` · ${requirementItem.label}` : ''} · {request.quantity} unit(s)</p></div><Status>{request.status}</Status></div><p className="text-xs text-[#2b2b2b]">{request.startDate} – {request.endDate} · {request.message || 'No additional notes'}</p></article>
     })}</div>}
     </section>
   </div>
