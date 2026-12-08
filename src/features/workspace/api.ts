@@ -37,6 +37,39 @@ export interface OwnerBooking extends Booking { requester: { requirementTitle: s
 export type NewRequirement = Omit<Requirement, 'id' | 'createdAt' | 'items'> & { items: Array<Omit<RequirementItem, 'id'>> }
 export type NewAssetRequest = Omit<AssetRequest, 'id' | 'status' | 'createdAt'>
 
+export interface RequesterHistoryRequest {
+  id: string
+  quantity: number
+  startDate: string
+  endDate: string
+  message: string
+  status: string
+  createdAt: string
+  asset: { title: string; path: string; price: number; currency: string } | null
+  bookingId: string | null
+}
+export interface RequesterHistoryItem {
+  id: string
+  label: string
+  category: string
+  path: string
+  requiredQuantity: number
+  approvedQuantity: number
+  remainingQuantity: number
+  requests: RequesterHistoryRequest[]
+}
+export interface RequesterHistory {
+  id: string
+  title: string
+  location: string
+  startDate: string
+  endDate: string
+  notes: string
+  createdAt: string
+  items: RequesterHistoryItem[]
+  legacy: { requiredQuantity: number; approvedQuantity: number; remainingQuantity: number; requests: RequesterHistoryRequest[] } | null
+}
+
 export async function fetchSharedAssets(startDate?: string, endDate?: string): Promise<AssetListing[]> {
   const params = new URLSearchParams()
   if (startDate && endDate) {
@@ -59,16 +92,29 @@ export async function createAssetListing(input: NewAsset): Promise<{ asset: Asse
   }
 }
 
-export async function createRequirementRecord(input: NewRequirement): Promise<Requirement> {
-  const result = await request<{ data: Omit<Requirement, 'requesterName' | 'requesterEmail'> }>('/api/requirements', {
+export async function createRequirementRecord(input: NewRequirement): Promise<{ requirement: Requirement; requesterAccessKey: string }> {
+  const result = await request<{
+    data: Omit<Requirement, 'requesterName' | 'requesterEmail'>
+    requesterAccessKey: string
+  }>('/api/requirements', {
     method: 'POST',
     body: JSON.stringify(input),
   })
   return {
-    ...result.data,
-    requesterName: input.requesterName,
-    requesterEmail: input.requesterEmail,
+    requirement: {
+      ...result.data,
+      requesterName: input.requesterName,
+      requesterEmail: input.requesterEmail,
+    },
+    requesterAccessKey: result.requesterAccessKey,
   }
+}
+
+export async function fetchRequesterHistory(requesterAccessKey: string): Promise<RequesterHistory[]> {
+  const result = await request<{ data: RequesterHistory[] }>('/api/request-history', {
+    headers: { Authorization: `Bearer ${requesterAccessKey}` },
+  })
+  return result.data
 }
 
 export async function createAssetRequest(input: NewAssetRequest): Promise<AssetRequest> {
