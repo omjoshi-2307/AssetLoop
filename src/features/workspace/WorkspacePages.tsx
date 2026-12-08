@@ -10,7 +10,7 @@ import {
   type AssetCategory, type AssetCondition, type Requirement, type RequirementItem, type UtilizationPath,
 } from './domain'
 import { updateWorkspaceState, useWorkspaceState } from './store'
-import { fetchSharedAssets, createAssetListing, createRequirementRecord, createAssetRequest, fetchOwnerRequests, decideOwnerRequest, createOwnerBooking, fetchOwnerBookings, updateOwnerBooking, type OwnerRequest, type OwnerBooking } from './api'
+import { fetchSharedAssets, createAssetListing, createRequirementRecord, createAssetRequest, fetchOwnerRequests, decideOwnerRequest, createOwnerBooking, fetchOwnerBookings, updateOwnerBooking, fetchRequesterHistory, type OwnerRequest, type OwnerBooking, type RequesterHistory } from './api'
 
 const fieldClass = 'h-10 w-full min-w-0 border border-[#2b2b2b]/25 bg-white px-3 text-xs text-[#0d0d0d] outline-none placeholder:text-[#2b2b2b]/55 focus:border-[#0d0d0d]'
 const buttonClass = 'inline-flex h-10 items-center justify-center gap-2 bg-[#0d0d0d] px-4 text-xs font-semibold text-[#e6e6e6] transition-colors hover:bg-[#2b2b2b] disabled:cursor-not-allowed disabled:opacity-40'
@@ -140,6 +140,7 @@ export function SmartMatchPage() {
   const [allocationQuantities, setAllocationQuantities] = useState<Record<string, string>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState('')
+  const [requesterAccessKey, setRequesterAccessKey] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [form, setForm] = useState({
     title: '', location: '', startDate: today(), endDate: today(), notes: '',
@@ -206,7 +207,9 @@ export function SmartMatchPage() {
 
     setSubmitting(true)
     try {
-      const created = await createRequirementRecord(input)
+      const createdResult = await createRequirementRecord(input)
+      const created = createdResult.requirement
+      setRequesterAccessKey(createdResult.requesterAccessKey)
       const dateMatchedAssets = await fetchSharedAssets(created.startDate, created.endDate)
       const localDrafts = state.assets.filter((asset) => asset.storageScope !== 'shared')
       const matchingAssets = [...dateMatchedAssets, ...localDrafts]
@@ -330,6 +333,8 @@ export function SmartMatchPage() {
       <button className={buttonClass} type="submit" disabled={submitting}><Sparkles className="size-4" /> {submitting ? 'Saving requirement…' : 'Find matching assets'}</button>
     </form>
 
+    {requesterAccessKey ? <section className="space-y-3 border border-[#2b2b2b]/30 p-5"><h2 className="text-sm font-semibold text-[#0d0d0d]">Your requester history access key</h2><p className="text-xs leading-5 text-[#2b2b2b]">Save this key somewhere private. It is shown only once and lets you retrieve this requirement and its supplier responses from another device. Anyone with the key can view this request history.</p><code className="block break-all bg-[#e6e6e6] p-3 text-xs text-[#0d0d0d]">{requesterAccessKey}</code><div className="flex flex-wrap gap-2"><button type="button" className={buttonClass} onClick={() => navigator.clipboard.writeText(requesterAccessKey)}>Copy requester key</button><button type="button" className={quietButtonClass} onClick={() => setRequesterAccessKey('')}>I saved it</button></div></section> : null}
+
     {notice ? <p role="status" className="border border-[#2b2b2b]/20 p-3 text-xs text-[#0d0d0d]">{notice}</p> : null}
     {requirement ? <section className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#2b2b2b]">Matching results</p><h2 className="mt-1 text-xl font-semibold text-[#0d0d0d]">Supply matched to each required item</h2><p className="mt-1 text-xs text-[#2b2b2b]">Each item is evaluated separately. A listing match is not a booking or a guarantee of fulfilment.</p></div><button className={quietButtonClass} onClick={() => { setRequirement(null); setMatches([]); setNotice('') }}>New requirement</button></div>
@@ -349,11 +354,28 @@ export function SmartMatchPage() {
 export function RequestsPage() {
   const state = useWorkspaceState()
   const [ownerKey, setOwnerKey] = useState('')
+  const [requesterKey, setRequesterKey] = useState('')
+  const [requesterHistory, setRequesterHistory] = useState<RequesterHistory[]>([])
+  const [requesterNotice, setRequesterNotice] = useState('')
+  const [loadingRequesterHistory, setLoadingRequesterHistory] = useState(false)
   const [ownerRequests, setOwnerRequests] = useState<OwnerRequest[]>([])
   const [ownerNotice, setOwnerNotice] = useState('')
   const [loadingOwnerInbox, setLoadingOwnerInbox] = useState(false)
   const [decisionBusy, setDecisionBusy] = useState('')
   const [bookingBusy, setBookingBusy] = useState('')
+  async function loadRequesterHistory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!requesterKey.trim() || loadingRequesterHistory) return
+    setLoadingRequesterHistory(true)
+    setRequesterNotice('')
+    try {
+      setRequesterHistory(await fetchRequesterHistory(requesterKey.trim()))
+      setRequesterNotice('Requester history loaded from the shared database.')
+    } catch (error) {
+      setRequesterHistory([])
+      setRequesterNotice(error instanceof Error ? error.message : 'Requester history could not be loaded.')
+    } finally { setLoadingRequesterHistory(false) }
+  }
   async function loadOwnerInbox(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!ownerKey.trim() || loadingOwnerInbox) return
@@ -401,6 +423,15 @@ export function RequestsPage() {
         {request.status === 'Approved' && !request.bookingEligible ? <p className="text-xs text-[#2b2b2b]">This is a {request.bookingEligible ? 'rental' : 'non-rental'} enquiry; a rental booking is not applicable.</p> : null}
       </article>)}</div> : null}
       <p className="text-[10px] leading-5 text-[#2b2b2b]">The key is held only in this page's memory and is not saved to browser storage. Only approved rental requests can become bookings.</p>
+    </section>
+    <section className="space-y-4 border border-[#2b2b2b]/20 p-5">
+      <div><h2 className="text-base font-semibold text-[#0d0d0d]">Requester history</h2><p className="mt-1 text-xs leading-5 text-[#2b2b2b]">Enter the requester access key shown after creating a requirement. This retrieves your requirements, supplier requests, approval progress and booking references from the shared database on any device.</p></div>
+      <form onSubmit={loadRequesterHistory} className="flex flex-col gap-2 sm:flex-row"><input className={fieldClass} type="password" autoComplete="off" value={requesterKey} onChange={(event) => setRequesterKey(event.target.value)} placeholder="Requester access key" aria-label="Requester access key" /><button className={buttonClass} disabled={loadingRequesterHistory || !requesterKey.trim()}>{loadingRequesterHistory ? 'Loading…' : 'Load my history'}</button></form>
+      {requesterNotice ? <p role="status" className="text-xs text-[#0d0d0d]">{requesterNotice}</p> : null}
+      {requesterHistory.map((entry) => <article key={entry.id} className="space-y-3 border-t border-[#2b2b2b]/15 pt-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-sm font-semibold text-[#0d0d0d]">{entry.title}</h3><p className="mt-1 text-xs text-[#2b2b2b]">{entry.location} · {entry.startDate} – {entry.endDate}</p></div><Status>{`${entry.items.length} item(s)`}</Status></div>
+        {entry.items.map((item) => <div key={item.id} className="space-y-2 border-l-2 border-[#2b2b2b]/20 pl-3"><div className="flex flex-wrap justify-between gap-2"><p className="text-xs font-semibold text-[#0d0d0d]">{item.label} · {item.approvedQuantity}/{item.requiredQuantity} approved · {item.remainingQuantity} remaining</p><Status>{item.remainingQuantity === 0 ? 'Fulfilled' : item.approvedQuantity > 0 ? 'Partially fulfilled' : 'Awaiting approval'}</Status></div>{item.requests.map((request) => <div key={request.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#2b2b2b]"><span>{request.asset?.title ?? 'Supplier listing'} · {request.quantity} unit(s) · {request.status}{request.bookingId ? ' · Booking created' : ''}</span><Status>{request.status}</Status></div>)}</div>)}
+        {entry.legacy?.requests.map((request) => <div key={request.id} className="text-xs text-[#2b2b2b]">{request.asset?.title ?? 'Supplier listing'} · {request.quantity} unit(s) · {request.status}</div>)}
+      </article>)}
     </section>
     <section className="space-y-4"><h2 className="text-base font-semibold text-[#0d0d0d]">Requests submitted from this browser</h2>
     {state.requests.length === 0 ? <Empty title="No locally cached requests" detail="Requests submitted in this browser appear here. The owner inbox above retrieves requests directly from the shared database." /> :

@@ -26,7 +26,7 @@ Core requirements:
 | `asset_requests` | A pending request connecting one listing to a parent requirement and, for new multi-item workflows, a specific requirement item |
 | `bookings` | Owner-authorized rental reservation with date range, quantity and lifecycle status |
 
-Availability blocks and booking event history are not implemented. Multi-item requirements are stored as a parent `requirements` row with 1–20 `requirement_items` child rows. Owner capability hashes are stored on `asset_listings.owner_access_token_hash`.
+Availability blocks and booking event history are not implemented. Multi-item requirements are stored as a parent `requirements` row with 1–20 `requirement_items` child rows. Owner capability hashes are stored on `asset_listings.owner_access_token_hash`; requester capability hashes are stored on `requirements.requester_access_token_hash`.
 
 ## 3. Core field and constraint guidance
 
@@ -43,7 +43,7 @@ Applied fields:
 Applied fields:
 - `title`, `category`, `path`, `quantity`, `condition`.
 - `location`, optional `budget`, `currency`, `start_date`, `end_date`.
-- `notes`, `requester_name`, `requester_email`, `created_at`.
+- `notes`, `requester_name`, `requester_email`, `requester_access_token_hash`, `created_at`.
 
 ### asset_requests
 A request references one listing and one parent requirement. New multi-item requests also reference `requirement_item_id`; legacy single-item requests keep this field null. The request quantity may be any positive integer up to the item's remaining demand and the selected listing's available quantity. Multiple listings can each receive a request for the same item, enabling supplier-by-supplier partial fulfilment. Partial unique indexes prevent duplicate requests for the same listing/item while preserving the legacy uniqueness rule. Server-side submission rechecks path, category, condition, quantity, currency, budget and listing availability dates. Pending requests do not count as confirmed fulfilment.
@@ -121,7 +121,8 @@ Current operations and remaining work:
 | Update or close listing | Requires a scoped owner action; not implemented |
 | POST `/api/requirements` | Shared date/contact validation, 1–20 item limit, and per-item category/path/quantity/condition/budget validation; parent and items inserted atomically — implemented |
 | POST `/api/requests` | Valid parent/item relationship, active listing, item-level path/category/condition/quantity/budget/currency fit and fresh server-side rental availability check — implemented |
-| Owner decision | One-time owner capability; pending-state decline and atomic item-locked approval with aggregate quantity/budget checks — implemented |
+| Owner decision | One-time owner capability; pending-state decline and atomic item-locked approval with aggregate quantity/budget checks — implemented | 
+| GET `/api/request-history` | One-time requester capability; returns that requester's requirements, supplier responses and fulfilment progress — implemented for requirements created after the migration |
 | POST `/api/bookings` | Owner capability, approved RENT request, locked listing, overlapping quantity check, one booking per request — implemented |
 | GET `/api/bookings` | Owner capability, listing-scoped booking list — implemented |
 | PATCH `/api/bookings` | Owner capability and date-constrained upcoming/active/completed/cancelled transitions — implemented |
@@ -156,4 +157,4 @@ Before applying a schema migration:
 - Test public reads and rejected writes using the actual deployed roles.
 - Test concurrent booking attempts and transaction rollback behavior.
 
-The current server API supports GET/POST on `/api/assets`, POST on `/api/requirements` (1–20 child items created atomically), POST on `/api/requests` (item-scoped), GET/POST on `/api/owner-requests` (includes the requested item label), and GET/POST/PATCH on `/api/bookings`. Owner request and booking reads are listing-scoped by the one-time capability key. Requester-side cross-device history remains pending. Public listing reads, SmartMatch, request submission, and booking creation now use the same date-range availability calculation.
+The current server API supports GET/POST on `/api/assets`, POST on `/api/requirements` (1–20 child items created atomically), POST on `/api/requests` (item-scoped), GET/POST on `/api/owner-requests` (includes the requested item label), and GET/POST/PATCH on `/api/bookings`. Owner request and booking reads are listing-scoped by the one-time capability key. Requester-side cross-device history is available through `/api/request-history` using the one-time requester capability key; pre-migration requirements have no key. Public listing reads, SmartMatch, request submission, and booking creation now use the same date-range availability calculation.

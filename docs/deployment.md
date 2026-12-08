@@ -63,4 +63,4 @@ npm run build
 
 ## Current functional limits
 
-Deployment does not add authentication or owner identity. AssetLoop intentionally has no login, signup, accounts, or sessions. Owner approval, booking creation, atomic inventory reservation, and cross-device request inboxes are not implemented yet. Deployment makes the existing MVP available online; it does not imply those workflows are complete.
+Deployment does not add authentication or owner identity. AssetLoop intentionally has no login, signup, accounts, or sessions. Owner approval, booking creation, atomic inventory reservation, and requester history retrieval are implemented. Cross-device requester history requires the one-time key issued for requirements created after the requester-history migration. Deployment makes the existing MVP available online; it does not imply those workflows are complete.

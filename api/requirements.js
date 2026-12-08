@@ -1,6 +1,7 @@
 import {
   getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString,
   isEmail, isDate, isPositiveInteger, CATEGORIES, PATHS, REQUIREMENT_CONDITIONS,
+  createOwnerAccessKey,
 } from './_lib/backend.js'
 
 const MAX_ITEMS = 20
@@ -65,14 +66,16 @@ export default async function handler(req, res) {
       startDate, endDate, notes, requesterName, requesterEmail,
     }
 
+    const requesterAccess = createOwnerAccessKey()
     const db = getDatabase()
     const { data, error } = await db.rpc('create_requirement_with_items', {
       p_requirement: requirementPayload,
       p_items: items,
+      p_requester_access_token_hash: requesterAccess.hash,
     })
 
     if (error) throw error
-    return sendJson(res, 201, { data })
+    return sendJson(res, 201, { data, requesterAccessKey: requesterAccess.token })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to submit the requirement.'
     const status = message.includes('Request body') || message.includes('JSON') ? 400 : 500
