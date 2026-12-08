@@ -1,3 +1,4 @@
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 
 let client
@@ -21,6 +22,23 @@ export function getDatabase() {
   })
 
   return client
+}
+
+export function createOwnerAccessKey() {
+  const token = randomBytes(32).toString('base64url')
+  return { token, hash: hashOwnerAccessKey(token) }
+}
+
+export function hashOwnerAccessKey(token) {
+  return createHash('sha256').update(token, 'utf8').digest('hex')
+}
+
+export function verifyOwnerAccessKey(token, storedHash) {
+  if (typeof token !== 'string' || token.length < 40 ||
+      typeof storedHash !== 'string' || !/^[a-f0-9]{64}$/.test(storedHash)) return false
+  const supplied = Buffer.from(hashOwnerAccessKey(token), 'hex')
+  const expected = Buffer.from(storedHash, 'hex')
+  return timingSafeEqual(supplied, expected)
 }
 
 export function sendJson(res, status, payload) {
