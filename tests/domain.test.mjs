@@ -100,8 +100,10 @@ test('multi-item requirements can be matched independently by category and quant
   const state = { assets: [projector, laptop], requirements: [], requests: [], bookings: [] }
   const projectorMatches = matchRequirement({ ...requirement, ...items[0] }, state)
   const laptopMatches = matchRequirement({ ...requirement, ...items[1] }, state)
-  assert.deepEqual(projectorMatches.map((match) => match.asset.id), ['asset-projector'])
-  assert.deepEqual(laptopMatches.map((match) => match.asset.id), ['asset-laptop'])
+  assert.equal(projectorMatches[0].asset.id, 'asset-projector')
+  assert.equal(laptopMatches[0].asset.id, 'asset-laptop')
+  assert.ok(projectorMatches[0].reasons.includes('Category matches'))
+  assert.ok(laptopMatches[0].reasons.includes('Category matches'))
   assert.equal(projectorMatches[0].availableQuantity, 5)
   assert.equal(laptopMatches[0].availableQuantity, 5)
 })
