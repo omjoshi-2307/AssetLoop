@@ -35,6 +35,17 @@ export interface AssetListing {
   storageScope?: 'shared' | 'local'
 }
 
+export interface RequirementItem {
+  id: string
+  label: string
+  category: AssetCategory
+  path: UtilizationPath
+  quantity: number
+  condition: AssetCondition | 'Any'
+  budget: number | null
+  currency: string
+}
+
 export interface Requirement {
   id: string
   title: string
@@ -51,12 +62,14 @@ export interface Requirement {
   requesterName: string
   requesterEmail: string
   createdAt: string
+  items?: RequirementItem[]
 }
 
 export interface AssetRequest {
   id: string
   assetId: string
   requirementId: string
+  requirementItemId?: string
   quantity: number
   startDate: string
   endDate: string
