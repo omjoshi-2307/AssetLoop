@@ -89,9 +89,9 @@ flowchart TD
 3. SmartMatch filters and ranks listings and explains satisfied constraints and warnings.
 4. The requester submits a request for a selected listing and quantity.
 5. The request is validated by the server and stored with a pending status.
-6. Owner approval, inventory allocation and booking creation are not enabled yet.
+6. The listing owner retrieves pending requests with a one-time owner access key and can approve or decline each request.
 
-A match is not a booking. SmartMatch runs in the browser against published listings returned by the API, while the server revalidates category, path, condition, quantity, currency, budget and dates before storing a request. Pending requests do not reserve inventory. Owner decisions and booking allocation are not enabled.
+A match is not a booking. SmartMatch runs in the browser against published listings returned by the API, while the server revalidates category, path, condition, quantity, currency, budget and dates before storing a request. Pending requests do not reserve inventory. Owner decisions are protected by a high-entropy capability key; only its SHA-256 hash is stored in the database. Approval records the decision but does not create a booking or reserve stock.
 
 ## SmartMatch
 
@@ -111,7 +111,7 @@ The current form handles one asset category per requirement. Multi-item requests
 
 ## MVP Scope and Status
 
-The shared listing and submission backend is connected. Asset listings persist in Supabase and are discoverable across devices. Requirement and request records are also written to Supabase, while the current UI keeps their history in the originating browser because a cross-device inbox is not yet available.
+The shared listing and submission backend is connected. Asset listings persist in Supabase and are discoverable across devices. Requirement and request records are written to Supabase. Owners can retrieve requests for a listing and approve or decline them using a one-time capability key shown when the listing is created. The requester-side history remains cached in the originating browser; a general cross-device requester inbox is still pending.
 
 | Capability | Status |
 | --- | --- |
@@ -123,12 +123,12 @@ The shared listing and submission backend is connected. Asset listings persist i
 | Structured single-category requirement submission | Persisted through API; local history cache |
 | Deterministic SmartMatch with condition, quantity, date, location, budget and currency fit | Implemented and covered by domain tests |
 | Server-side request validation and persistence | Implemented through API |
-| Request inbox and owner approval | Pending owner-control workflow |
+| Owner request inbox and approve/decline decisions | Implemented for listings created after owner keys were introduced; key-protected server API |
 | Booking creation and atomic inventory allocation | Pending |
 | Multi-item requirements and partial fulfilment across suppliers | Pending |
 | Rate limiting, abuse prevention and production security review | Pending |
 
-Published asset listings are shared across devices. Requirement and request history is stored in the database but is not yet exposed through a cross-device inbox; the current UI retains those records in the originating browser. No owner-only actions are exposed. Payments, delivery, handover verification, and legal transfer are not implemented. No seeded business inventory or fabricated impact metrics are presented as real.
+Published asset listings are shared across devices. Requirement and request history is stored in the database but is not yet exposed through a cross-device inbox; the current UI retains those records in the originating browser. Owner decisions are available through a bearer capability key generated at listing creation. The raw key is shown once and must be saved by the owner; only its SHA-256 hash is stored. Listings created before this capability was added have no owner key and cannot use the owner inbox until a safe recovery flow is designed. Payments, delivery, handover verification, and legal transfer are not implemented. No seeded business inventory or fabricated impact metrics are presented as real.
 
 The repository includes automated domain tests and a CI workflow that runs linting, tests, and a production build.
 ## Technology Stack
