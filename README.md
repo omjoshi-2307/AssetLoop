@@ -4,301 +4,228 @@
 
 **AssetLoop — Business Asset Utilization & Recovery Ecosystem**
 
-AssetLoop is a B2B-oriented ecosystem concept designed to help organizations put underutilized equipment and infrastructure back to productive use. It connects asset owners with businesses, institutions, startups, and event organizers that need affordable access to resources.
+AssetLoop is a B2B-oriented platform concept for connecting underutilized business assets with organizations that need equipment or infrastructure. It focuses on structured requirements, quantities, location, condition, availability, and practical asset lifecycle workflows.
 
-AssetLoop is centered on three practical lifecycle paths: **RENT, SELL, and REUSE**. It is not intended to be a generic classifieds website; its focus is structured business requirements, quantity, location, condition, availability, owner decisions, and asset lifecycle workflows.
+The three intended utilization paths are **RENT, SELL, and REUSE**.
 
-> **Project status:** Active MVP development. This README explains the problem, intended solution, and target workflow in detail. The current repository has the React application foundation and workspace UI; persistent records, authentication, marketplace operations, SmartMatch, and booking workflows are not yet implemented. Product diagrams below represent the intended solution, not claims of currently working functionality.
+> **Project status:** Active MVP development. The repository currently contains the React application foundation and workspace interface. The workflows described below are the product target; only features verified in the current codebase should be represented as implemented.
 
 ---
 
 ## Table of Contents
 
 - [The Problem](#the-problem)
-- [Why the Problem Matters](#why-the-problem-matters)
-- [Who Faces the Problem](#who-faces-the-problem)
-- [The AssetLoop Ecosystem](#the-assetloop-ecosystem)
-- [Three Asset Lifecycle Paths](#three-asset-lifecycle-paths)
-- [End-to-End Target Workflow](#end-to-end-target-workflow)
-- [SmartMatch: Requirement-Based Discovery](#smartmatch-requirement-based-discovery)
-- [Illustrative Use Case](#illustrative-use-case)
-- [Problem-to-Solution Alignment](#problem-to-solution-alignment)
-- [Expected Impact and Measurement](#expected-impact-and-measurement)
-- [MVP Scope and Current Status](#mvp-scope-and-current-status)
+- [The Proposed Solution](#the-proposed-solution)
+- [Core Workflow](#core-workflow)
+- [SmartMatch](#smartmatch)
+- [Six Judging Parameters](#six-judging-parameters)
+- [MVP Scope and Status](#mvp-scope-and-status)
 - [Technology Stack](#technology-stack)
 - [Getting Started](#getting-started)
 - [Repository Structure](#repository-structure)
-- [Design Principles](#design-principles)
-- [Roadmap](#roadmap)
-- [Security and Data Handling](#security-and-data-handling)
+- [Security Principles](#security-principles)
 - [Documentation](#documentation)
-
----
 
 ## The Problem
 
-Businesses and institutions frequently own assets that are useful but not continuously utilized. Equipment may remain idle between projects, during off-peak periods, after events, or when operational needs change. Examples include laptops, monitors, projectors, chairs, tools, lab equipment, and other infrastructure.
+Businesses, colleges, training institutes, and event organizers often have access to useful equipment that remains idle between projects, during off-peak periods, or after events. At the same time, other organizations need similar resources temporarily or in specific quantities.
 
-At the same time, other organizations may need the same resources for a limited period or in a particular quantity. Startups, small businesses, training institutes, coworking spaces, project teams, and event organizers may be unable—or have no practical reason—to purchase equipment that they only need temporarily.
+This creates a resource-discovery gap:
 
-This creates a **supply-and-demand discovery gap**:
+- Owners may have unused capacity but no efficient way to make it discoverable.
+- Requesters may struggle to find suitable assets for their required dates, quantity, location, and budget.
+- Generic listing platforms do not necessarily represent business requirements such as bulk quantities, rental periods, condition, availability, and owner decisions.
+- Organizations may purchase equipment even when suitable resources already exist nearby or elsewhere in their network.
 
-- Owners have available capacity but may not know who needs it.
-- Requesters have requirements but cannot easily discover suitable nearby or date-available assets.
-- General listing platforms may not capture business-specific details such as bulk quantities, rental periods, condition, owner approval, or return/handover status.
-- Unnecessary purchases can occur when existing resources are difficult to find or access.
+The root problem is not simply unused inventory. It is the difficulty of discovering, evaluating, coordinating, and allocating existing resources against real demand.
 
-### Problem at a glance
-
-```mermaid
-flowchart LR
-    A["Organization owns equipment"] --> B["Equipment becomes idle or underused"]
-    B --> C["Owner's capacity and value remain untapped"]
-    D["Another business needs equipment"] --> E["Requirement is difficult to discover and fulfill"]
-    E --> F["Requester may buy new, incur avoidable cost, or miss a need"]
-    C -. "Disconnected supply" .- E
-```
-
-The core challenge is not simply that assets exist or that people need assets. It is that **available business resources and real requirements are difficult to discover, compare, coordinate, and allocate reliably**.
-
-## Why the Problem Matters
-
-The problem affects both sides of the ecosystem:
-
-| Asset supply side | Asset demand side |
-| --- | --- |
-| Useful equipment may sit idle. | Needed equipment may be expensive to purchase. |
-| Idle capacity may generate no income or recovery value. | Temporary needs can become long-term ownership costs. |
-| Surplus resources can occupy storage space. | Finding the right quantity, dates, and location can take time. |
-| Owners may handle enquiries manually across channels. | Requesters may contact multiple suppliers individually. |
-
-AssetLoop's intended value is to make existing supply more discoverable and requirements more structured—so organizations can explore access, transfer, or reuse before defaulting to a new purchase.
-
-## Who Faces the Problem?
-
-AssetLoop treats organizations as participants that may act as both suppliers and requesters. These are workflow roles rather than mutually exclusive account types.
-
-| Stakeholder | Root need | How AssetLoop intends to help |
-| --- | --- | --- |
-| **Asset owners** — businesses, institutions, departments | Put idle assets to use, earn rental income, or recover value | Publish assets with quantity, condition, location, mode, and terms |
-| **Startups and small businesses** | Access resources without unnecessary capital expenditure | Discover suitable rental or sale listings |
-| **Event organizers** — hackathons, workshops, conferences | Fulfill temporary and often bulk requirements | Submit structured multi-item requirements |
-| **Training institutes and project teams** | Find equipment for defined programs or projects | Search and request assets for planned periods |
-| **Reuse recipients / other organizations** | Obtain useful surplus resources | Discover assets offered for redistribution or reuse |
-
-## The AssetLoop Ecosystem
-
-The intended ecosystem connects asset owners, requesters, and a structured discovery-and-request process.
-
-```mermaid
-flowchart TB
-    Owner["Asset Owners\nBusinesses • Institutions"]
-    Requester["Requesters\nStartups • SMEs • Teams"]
-    Events["Event Organizers\nHackathons • Workshops"]
-    Loop["AssetLoop Ecosystem"]
-    Inventory["Asset Listings\nCategory • Quantity • Condition\nLocation • Mode • Terms"]
-    Need["Structured Requirements\nItems • Quantity • Dates\nLocation • Budget"]
-    Match["SmartMatch\nEligibility filters + explainable ranking"]
-    Request["Request & Owner Review"]
-    Outcome["Rental • Sale Enquiry • Reuse Transfer"]
-
-    Owner --> Inventory
-    Requester --> Need
-    Events --> Need
-    Inventory --> Loop
-    Need --> Loop
-    Loop --> Match
-    Match --> Request
-    Request --> Outcome
-```
-
-**Key idea:** AssetLoop organizes business asset supply and demand around the information needed to make a suitable, actionable request. Matching does not itself guarantee availability or transaction completion; owner approval and reliable workflow rules remain essential.
-
-## Three Asset Lifecycle Paths
-
-AssetLoop supports three intended outcomes for underutilized assets:
-
-### 1. RENT — Temporary access, retained ownership
-
-Owners offer assets for a defined period and may earn recurring value while retaining ownership. Requesters get access to equipment they need temporarily.
-
-**Relevant details:** quantity, rental rate and unit, start/end dates, condition, location, availability, pickup/delivery terms.
-
-### 2. SELL — Recover value from surplus assets
-
-Owners offer assets they no longer need. A buyer can discover the asset and submit a purchase enquiry. Sale completion and payment are not represented as platform-managed unless those features are implemented.
-
-**Relevant details:** asking price, condition, quantity, specifications, location, handover terms.
-
-### 3. REUSE — Extend useful asset life
-
-Suitable surplus resources can be redistributed or transferred to another organization rather than left unused. Reuse arrangements depend on owner approval and agreed transfer terms.
-
-**Relevant details:** quantity, condition, suitability, location, transfer/pickup terms.
-
-```mermaid
-flowchart TD
-    Asset["Underutilized Business Asset"]
-    Asset --> Rent["RENT\nTemporary access"]
-    Asset --> Sell["SELL\nPermanent transfer"]
-    Asset --> Reuse["REUSE\nRedistribution"]
-    Rent --> RentOutcome["Owner retains asset\nRequester uses for a defined period"]
-    Sell --> SellOutcome["Owner recovers value\nBuyer acquires surplus asset"]
-    Reuse --> ReuseOutcome["Useful life is extended\nResource is reallocated"]
-```
-
-## End-to-End Target Workflow
-
-The target MVP workflow is designed to connect the problem to a concrete, manageable outcome.
+### Problem overview
 
 ```mermaid
 flowchart LR
-    A["1. List Assets"] --> B["2. Submit Requirement"]
-    B --> C["3. SmartMatch"]
-    C --> D["4. Send Request"]
-    D --> E["5. Owner Reviews"]
-    E --> F{"Decision"}
-    F -->|Approve| G["6. Confirm & Track"]
-    F -->|Decline| H["Request Closed"]
-    G --> I["Availability / Status Updated"]
+    A["Business owns equipment"] --> B["Equipment becomes underutilized"]
+    B --> C["Available capacity remains undiscovered"]
+    D["Another organization needs equipment"] --> E["Suitable supply is difficult to find"]
+    E --> F["Requester may buy new or miss the requirement"]
+    C -. "Supply-demand gap" .- E
 ```
 
-1. **List assets:** The owner records category, quantity, condition, location, utilization path, and relevant terms.
-2. **Submit a requirement:** The requester describes required items, quantities, dates (when applicable), location, and budget.
-3. **Find suitable options:** SmartMatch filters and ranks eligible supply using defined criteria.
-4. **Send a request:** The requester sends a structured request for a selected listing or supplier.
-5. **Owner review:** The owner accepts or declines based on actual capacity and terms.
-6. **Confirm and track:** The approved request is recorded; rental quantity and date availability must be updated consistently.
+## The Proposed Solution
 
-This is the intended workflow, not a claim that every step is already available in the current build.
+AssetLoop organizes asset supply and business demand through structured listings, multi-item requirements, explainable matching, and request tracking.
 
-## SmartMatch: Requirement-Based Discovery
+### Three utilization paths
 
-SmartMatch is AssetLoop's planned differentiator. Rather than relying only on broad keyword search, it is intended to compare a structured requirement against listing eligibility and fit.
+| Path | Purpose | Intended outcome |
+| --- | --- | --- |
+| **RENT** | Temporary access for a defined period | Owner retains the asset; requester uses it when needed |
+| **SELL** | Transfer surplus assets permanently | Owner recovers value from equipment no longer needed |
+| **REUSE** | Redistribute useful surplus resources | Asset continues serving a useful purpose |
 
-### Matching inputs
+### Stakeholders
 
-- **Asset category and specifications** — does the listing provide the type of resource requested?
-- **Quantity** — can the supplier meet the required quantity, or clearly contribute a partial quantity?
-- **Location / service area** — is the asset accessible for the requester?
-- **Availability dates** — for rental, is the requested quantity available throughout the requested period?
-- **Budget** — does the listing price fit the requester's price ceiling?
-- **Lifecycle path** — is the asset offered for RENT, SELL, or REUSE as requested?
-- **Condition** — does it meet the requirement's minimum acceptable condition?
+- **Asset owners:** Businesses and institutions with underutilized equipment.
+- **Startups and small businesses:** Organizations seeking access without unnecessary purchases.
+- **Event organizers:** Teams with temporary, date-specific, bulk requirements.
+- **Training institutes and project teams:** Groups that need equipment for defined activities.
+- **Reuse recipients:** Organizations able to put surplus resources to productive use.
 
-### Intended matching sequence
+## Core Workflow
 
 ```mermaid
 flowchart TD
-    R["Structured Requirement"] --> P["Filter by RENT / SELL / REUSE"]
-    P --> C["Category & Specification Check"]
-    C --> Q["Quantity Eligibility"]
-    Q --> D["Date Availability Check\n(for rental)"]
-    D --> L["Location / Service-Area Fit"]
-    L --> B["Budget & Condition Fit"]
-    B --> Rank["Explainable Ranking"]
-    Rank --> Result["Eligible Results + Match Reasons"]
-    C -->|Not eligible| Exclude["Exclude candidate"]
-    Q -->|Insufficient quantity| Exclude
-    D -->|Unavailable dates| Exclude
+    A["Publish an asset listing"] --> B["Requester submits requirement"]
+    B --> C["SmartMatch checks eligible supply"]
+    C --> D["Requester selects a suitable listing"]
+    D --> E["Request is submitted"]
+    E --> F["Owner reviews the request"]
+    F --> G{"Decision"}
+    G -->|Approve| H["Confirm allocation"]
+    G -->|Decline| I["Close request"]
+    H --> J["Update quantity and booking status"]
 ```
 
-The first implementation should use deterministic, explainable rules rather than an opaque AI claim. A result should not be called available solely because its category matches. Quantity and date availability are critical rental constraints.
+1. An owner publishes an asset with category, quantity, condition, location, utilization path, and relevant terms.
+2. A requester submits a structured requirement with item quantities, dates where relevant, location, and budget.
+3. SmartMatch filters and ranks suitable listings.
+4. The requester submits a request for a selected listing and quantity.
+5. The owner reviews and accepts or declines.
+6. An approved rental updates the booking record and reserved quantity through a controlled database operation.
 
-A match may explain reasons such as category/specification fit, available quantity, date fit, location suitability, or price relative to budget. If no match exists, the system should report which constraints prevented a match rather than inventing results.
+A match is not a booking. Availability must be checked again when an allocation is confirmed.
 
-For a bulk requirement, multiple suppliers may contribute only if the product explicitly represents each supplier's quantity and availability. It must not imply that one supplier fulfills the entire requirement when it does not.
+## SmartMatch
 
-## Illustrative Use Case
+SmartMatch is the planned requirement-based discovery capability. The first implementation should be deterministic and explainable—not presented as AI unless an actual AI capability is built.
 
-### A two-day campus hackathon
+**Eligibility criteria:**
+- Utilization path and asset category.
+- Required specifications and condition.
+- Available quantity.
+- Rental date availability.
+- Location or service-area fit.
+- Budget and currency compatibility.
 
-An event organizer needs:
+**Expected result:** eligible listings with clear reasons for their ranking. If no listing satisfies the hard constraints, the system should explain why rather than fabricate a match.
 
-- 40 laptops
-- 5 projectors
-- 40 chairs
-- A two-day rental period
-- A practical pickup or delivery location
-- A defined budget
+For multi-item requirements, each item must be evaluated separately. Partial fulfillment across suppliers must show each supplier's actual contribution; it must never imply that one supplier can provide more than its available quantity.
 
-Without a structured ecosystem, the organizer may need to search and contact suppliers separately, track replies manually, and confirm availability item by item.
+## Six Judging Parameters
 
-**AssetLoop's intended journey:**
+AssetLoop's engineering and product decisions will be evaluated against the six stated parameters. These are implementation standards, not claims that every requirement is already complete.
 
-1. The organizer creates a multi-item requirement.
-2. SmartMatch checks each item against relevant listings, quantity, dates, location, and budget.
-3. The organizer sees eligible options and the reasons they match.
-4. The organizer sends requests to selected owners.
-5. Owners review and approve only what they can actually supply.
-6. The organizer tracks request and booking statuses.
+### 1. Code Quality
 
-This example illustrates the product's intended alignment with temporary, bulk, real-world resource needs. It is not a live transaction or a claim of currently available inventory.
+**Objective:** Keep the codebase readable, modular, maintainable, and predictable.
 
-## Problem-to-Solution Alignment
+- Use strict TypeScript types for domain entities, request payloads, and workflow states.
+- Separate UI components, domain logic, data access, and server-side operations.
+- Keep reusable validation and matching logic in focused modules.
+- Avoid duplicated business rules and oversized components.
+- Use consistent naming, clear error handling, and small focused functions.
+- Keep dependencies purposeful and commit the lockfile.
+- Remove dead code, unused dependencies, debug statements, and misleading placeholders.
 
-This mapping is the foundation of AssetLoop's **Problem Statement Alignment**:
+**Evidence:** understandable project structure, typed interfaces, lint results, build results, and reviewable implementation.
 
-| Root challenge | Product response | Intended value | Evidence to demonstrate when implemented |
-| --- | --- | --- | --- |
-| Idle assets are hard to monetize or allocate | RENT, SELL, and REUSE listing paths | More options to put surplus assets to work | Listings and owner workflow |
-| Requesters struggle to find suitable resources | Structured marketplace discovery | Easier discovery of relevant supply | Functional search and filters |
-| Requirements are fragmented or unstructured | Multi-item requirements with quantities and dates | Better-defined demand | Requirement creation and validation |
-| Generic search does not ensure availability | SmartMatch eligibility rules | Fewer unsuitable results | Matching tests and reason explanations |
-| Manual coordination is difficult to track | Request, owner decision, and booking statuses | Clearer operational handoff | End-to-end workflow |
-| Asset use and recovery are hard to measure | Analytics based on persisted workflow records | Evidence-based utilization insights | Real-data metrics with documented definitions |
+### 2. Security
 
-### What AssetLoop is—and is not
+**Objective:** Protect public workflows, business data, and database integrity.
 
-**AssetLoop is:**
-- A B2B-oriented business asset utilization and recovery ecosystem.
-- Structured around asset supply, business requirements, and owner approval.
-- Designed to support rental, sale, and reuse paths.
-- Intended to prioritize explainable, availability-aware matching.
+- Treat all browser input as untrusted.
+- Validate and normalize data at the server boundary; client validation is for usability only.
+- Keep privileged database credentials exclusively in server-side environment variables.
+- Never expose service-role keys, database passwords, or private secrets in frontend code or `VITE_*` variables.
+- Enable Row Level Security on exposed database tables and grant only the minimum required access.
+- Route sensitive mutations through controlled server-side operations.
+- Use parameterized database queries and safe output rendering.
+- Enforce quantity, date, and status invariants in PostgreSQL.
+- Apply request-size limits, rate limits, and abuse controls to public write endpoints.
+- Avoid leaking stack traces, secrets, private contact details, or internal database information in client errors.
 
-**AssetLoop is not (in the MVP):**
-- A generic consumer classifieds clone.
-- A payment escrow or payment processor.
-- A delivery or logistics operator.
-- A formal asset verification, insurance, or dispute-resolution service.
-- An environmental impact calculator without a defensible methodology.
+**Important design constraint:** AssetLoop is designed without account-based access. Public browsing and submissions must therefore be separated from sensitive owner actions. Owner decisions and listing-management operations must use narrowly scoped, high-entropy, expiring, single-use action links or another explicitly reviewed server-side control. Never expose unrestricted owner controls merely because the interface is public.
 
-## Expected Impact and Measurement
+### 3. Efficiency
 
-AssetLoop's impact should be demonstrated with real records and clearly defined metrics—not invented statistics.
+**Objective:** Make discovery and allocation responsive without wasting compute or database resources.
 
-| Impact area | Potential indicator | Measurement approach (once data exists) |
+- Index fields used for category, status, location, utilization path, and date-range filtering.
+- Filter in the database before sending candidate listings to the browser.
+- Use deterministic matching with documented hard filters and ranking rules.
+- Avoid N+1 queries and repeated full-table reads.
+- Paginate marketplace results and select only required columns.
+- Use database constraints and transactions for capacity-sensitive operations.
+- Avoid unnecessary re-renders and oversized frontend bundles.
+- Measure query and workflow performance before claiming optimization.
+
+**Evidence:** query plans where useful, bounded result sets, responsive matching, and no duplicate or conflicting allocations.
+
+### 4. Testing
+
+**Objective:** Verify that core workflows and failure conditions behave correctly.
+
+- Unit-test validation, date-overlap calculations, quantity calculations, and SmartMatch scoring.
+- Integration-test database constraints, server operations, and request status transitions.
+- Test invalid, missing, oversized, and unexpected inputs.
+- Test concurrent booking attempts to ensure available quantity cannot be oversold.
+- Test public endpoint abuse controls and rejected operations.
+- Test empty, loading, success, and error states in the interface.
+- Run lint and production build checks before deployment.
+- Keep test results reproducible; do not claim tests passed unless they were actually run.
+
+**Core acceptance scenario:** create a listing, submit a requirement, obtain eligible matches, submit a request, record the owner's decision, and verify that the final allocation updates availability correctly.
+
+### 5. Accessibility
+
+**Objective:** Make the application usable across devices and interaction methods.
+
+- Use semantic HTML landmarks and correctly ordered headings.
+- Provide labels and instructions for every form control.
+- Ensure all interactive workflows work with a keyboard.
+- Maintain visible focus indicators and logical focus order.
+- Provide meaningful accessible names for icon-only controls.
+- Use sufficient text and component contrast within the monochrome design system.
+- Associate validation errors with their fields and communicate status changes.
+- Do not rely on color alone to communicate status.
+- Respect reduced-motion preferences and avoid unnecessary animation.
+- Verify layouts at narrow mobile widths and common desktop sizes.
+
+**Evidence:** keyboard walkthroughs, accessible form labels, focus visibility, contrast checks, and responsive testing.
+
+### 6. Problem Statement Alignment
+
+**Objective:** Ensure every major feature addresses the root challenge: underutilized assets coexist with unmet resource requirements.
+
+| Root challenge | AssetLoop response | Evidence required |
 | --- | --- | --- |
-| Asset utilization | Quantity or share of listed assets allocated for use | Compare listed quantity with active rental/reuse allocations |
-| Resource discovery | Time to identify suitable supply | Measure time from requirement creation to eligible match |
-| Owner value recovery | Rental income or sale value recorded by owners | Aggregate owner-reported or platform-recorded transaction values |
-| Request fulfillment | Request approval and completion rates | Track status transitions across requests |
-| Circular reuse | Quantity of assets redistributed | Count completed reuse allocations |
-| Operational efficiency | Time spent coordinating requests | Measure workflow timestamps where available |
+| Idle assets are difficult to put to use | RENT, SELL, and REUSE listings | Create and manage real listings |
+| Suitable supply is difficult to discover | Marketplace search and filters | Search persisted listings |
+| Business needs are unstructured | Multi-item requirements and quantities | Submit and validate requirements |
+| Search does not guarantee availability | Date- and quantity-aware SmartMatch | Matching and availability tests |
+| Manual coordination is difficult to track | Requests and owner decisions | Demonstrate status transitions |
+| Utilization is difficult to measure | Metrics derived from real records | Traceable calculations from persisted data |
 
-Environmental benefits, avoided purchases, or avoided emissions should not be claimed as quantified outcomes unless AssetLoop establishes a transparent calculation method, assumptions, and reliable source data.
+Avoid features that do not strengthen this workflow. Do not claim verified businesses, completed transactions, emissions savings, or utilization improvements without evidence.
 
-## MVP Scope and Current Status
+## MVP Scope and Status
 
-The current repository contains the application foundation and initial workspace interface. The product workflow above is planned functionality.
+The repository currently contains the React application foundation and workspace interface. Update this table as features are implemented and verified.
 
-| Capability | Status in repository |
+| Capability | Status |
 | --- | --- |
 | React + TypeScript + Vite foundation | Implemented |
-| Responsive app shell and navigation | Implemented |
-| Workspace overview with honest empty states | Implemented |
-| Dedicated workspace page layouts | UI implemented; domain operations not connected |
-| Supabase client and environment boundary | Configured foundation |
-| Authentication and organization membership | Not implemented |
-| Persistent asset records and CRUD | Not implemented |
-| Functional marketplace search over live listings | Not implemented |
-| Structured requirement submission | Not implemented |
-| SmartMatch logic and results | Not implemented |
-| Request approval and booking lifecycle | Not implemented |
-| Production analytics and notifications | Not implemented |
-| Payments, logistics, and formal verification | Out of MVP scope |
+| Application shell and workspace navigation | Implemented |
+| Workspace page layouts and empty states | UI implemented |
+| Persistent asset listing creation and management | Pending |
+| Functional marketplace search | Pending |
+| Structured multi-item requirements | Pending |
+| Deterministic SmartMatch | Pending |
+| Request submission and owner decisions | Pending |
+| Booking and quantity integrity | Pending |
+| Automated tests and accessibility verification | Pending |
+| Production security review | Pending |
 
-The interface does not use seeded business records or fabricated metrics. Empty states and disabled controls are intentional until the corresponding backend workflow exists.
+No seeded business inventory or fabricated impact metrics should be presented as real.
 
 ## Technology Stack
 
@@ -307,105 +234,70 @@ The interface does not use seeded business records or fabricated metrics. Empty 
 | Frontend | React 19 + TypeScript |
 | Build tooling | Vite 8 |
 | Styling | Tailwind CSS v4 |
-| UI components | shadcn/ui with Base UI primitives |
+| UI primitives | shadcn/ui with Base UI |
 | Routing | React Router 7 |
 | Icons | Lucide React |
-| Backend integration (planned) | Supabase Auth, PostgreSQL, and Storage |
+| Data platform | Supabase PostgreSQL |
+| Server-side operations | Vercel Functions (planned) |
 | Deployment target | Vercel |
 
 ## Getting Started
 
 ### Prerequisites
-
 - Node.js 22 or later
 - npm
 
-### Install dependencies
+### Install and run
 
 ```bash
 npm install
-```
-
-### Start the development server
-
-```bash
 npm run dev
 ```
 
-Vite prints the local development URL in the terminal (normally `http://localhost:5173`).
-
-### Run checks
+### Quality checks
 
 ```bash
 npm run lint
 npm run build
 ```
 
-### Environment configuration
+Vite prints the local development URL in the terminal.
 
-The current workspace shell can run without Supabase credentials; it does not seed or display business records.
+### Environment
 
-For future Supabase integration, copy `.env.example` to `.env.local` and provide the browser-safe project URL and publishable/anon key:
-
-```env
-VITE_SUPABASE_URL=
-VITE_SUPABASE_PUBLISHABLE_KEY=
-```
-
-Never put a Supabase service-role key, database password, or other private secret in a `VITE_*` variable or frontend source. Vite exposes `VITE_*` values to the browser.
+Copy `.env.example` to `.env.local` when connecting the data platform. Only browser-safe project configuration and publishable keys may use `VITE_*` variables. Privileged credentials must remain server-side.
 
 ## Repository Structure
 
 ```text
 src/
-├── app/                 # Application composition, providers, and router
+├── app/                 # Application composition and routing
 ├── components/
-│   ├── brand/           # AssetLoop brand component
+│   ├── brand/           # Brand components
 │   ├── layout/          # Shared application shell
-│   └── ui/              # Reusable shadcn/ui primitives
+│   └── ui/              # Reusable UI primitives
 ├── config/              # Environment and navigation configuration
-├── features/
-│   ├── landing/         # Public landing page
-│   ├── dashboard/       # Workspace overview
-│   └── workspace/      # Dedicated workspace page layouts
-├── lib/                 # Shared utilities and Supabase client boundary
+├── features/            # Product feature modules
+├── lib/                 # Shared utilities and data clients
 ├── styles/              # Global styles and design tokens
 ├── types/               # Shared TypeScript types
-└── main.tsx              # Browser entry point
+└── main.tsx             # Browser entry point
 
 docs/
-├── architecture.md       # Current architecture and planned backend design
-├── database-design.md   # Proposed database model and integrity rules
-└── product-scope.md     # Product requirements, MVP scope, and roadmap
+├── architecture.md
+├── database-design.md
+└── product-scope.md
 ```
 
-## Design Principles
+## Security Principles
 
-- **Problem-first:** Each major feature must connect to a root challenge or stakeholder need.
-- **Workflow over decoration:** Visual polish should support real operations, not imply functionality that is absent.
-- **Explainability:** Matching criteria and status transitions should be understandable.
-- **Data integrity:** Quantity, availability, and booking rules must be enforced by trusted backend operations.
-- **Honest product states:** Do not fabricate inventory, match results, user verification, analytics, or impact.
-- **Accessible by design:** Semantic structure, keyboard support, clear labels, and sufficient contrast are requirements.
-- **Monochrome visual identity:** Primary black (`#0d0d0d`), charcoal (`#2b2b2b`), and light surface (`#e6e6e6`).
-
-## Roadmap
-
-1. **Foundation and workspace shell** — completed in the current repository baseline.
-2. **Problem alignment and product documentation** — articulate stakeholders, workflows, and MVP boundaries.
-3. **Asset management and marketplace** — create and manage listings with meaningful search and filters.
-4. **Requirements and SmartMatch** — capture bulk needs and rank supply using deterministic eligibility rules.
-5. **Requests and bookings** — implement owner decisions, date/quantity checks, and lifecycle status transitions.
-6. **Persistence, security, and reliability** — connect Supabase, add authorization and Row Level Security, and establish automated tests.
-7. **Analytics and impact evidence** — derive indicators from real records with documented definitions.
-
-## Security and Data Handling
-
-- Do not commit local environment files or credentials.
-- Treat all browser-provided data as untrusted and validate it before use.
-- Enforce organization-level access in the backend with PostgreSQL Row Level Security; frontend route checks are not an authorization boundary.
-- Re-check rental availability atomically on the backend before confirming a booking.
-- Do not claim a business, owner, or listing is verified unless a real verification process exists.
+- Public access is not permission to perform every operation.
+- No privileged credential belongs in browser code.
+- Public reads and writes must have explicit, minimal data contracts.
+- Sensitive owner operations require scoped server-side controls.
+- Database constraints must protect inventory and booking invariants.
+- Errors must not disclose implementation details or secrets.
+- Security controls must be tested, not merely documented.
 
 ## Documentation
 
@@ -415,4 +307,4 @@ docs/
 
 ---
 
-AssetLoop is an actively developed MVP. The repository is the source of truth for implemented functionality; diagrams and workflow descriptions in this README explain the intended product direction.
+AssetLoop is an actively developed MVP. The source code is the authority for implemented functionality; product diagrams and planned workflows describe the intended direction.
