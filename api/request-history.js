@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     const tokenHash = hashOwnerAccessKey(token)
     const { data: requirements, error } = await db
       .from('requirements')
-      .select('id,title,location,start_date,end_date,notes,created_at,requester_access_token_hash,requirement_items(id,label,category,path,quantity,condition,budget,currency),asset_requests(id,asset_id,requirement_item_id,quantity,start_date,end_date,message,status,created_at,asset_listings(title,path,price,currency),bookings(id))')
+      .select('id,title,quantity,location,start_date,end_date,notes,created_at,requester_access_token_hash,requirement_items(id,label,category,path,quantity,condition,budget,currency),asset_requests(id,asset_id,requirement_item_id,quantity,start_date,end_date,message,status,created_at,asset_listings(title,path,price,currency),bookings(id))')
       .eq('requester_access_token_hash', tokenHash)
       .limit(50)
 
