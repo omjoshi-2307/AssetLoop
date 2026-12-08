@@ -121,7 +121,8 @@ Current operations and remaining work:
 | Update or close listing | Requires a scoped owner action; not implemented |
 | POST `/api/requirements` | Shared date/contact validation, 1–20 item limit, and per-item category/path/quantity/condition/budget validation; parent and items inserted atomically — implemented |
 | POST `/api/requests` | Valid parent/item relationship, active listing, item-level path/category/condition/quantity/budget/currency fit and fresh server-side rental availability check — implemented |
-| Owner decision | One-time owner capability; pending-state decline and atomic item-locked approval with aggregate quantity/budget checks — implemented |\n| GET `/api/request-history` | One-time requester capability; returns that requester's requirements, supplier responses and fulfilment progress — implemented for requirements created after the migration |
+| Owner decision | One-time owner capability; pending-state decline and atomic item-locked approval with aggregate quantity/budget checks — implemented | 
+| GET `/api/request-history` | One-time requester capability; returns that requester's requirements, supplier responses and fulfilment progress — implemented for requirements created after the migration |
 | POST `/api/bookings` | Owner capability, approved RENT request, locked listing, overlapping quantity check, one booking per request — implemented |
 | GET `/api/bookings` | Owner capability, listing-scoped booking list — implemented |
 | PATCH `/api/bookings` | Owner capability and date-constrained upcoming/active/completed/cancelled transitions — implemented |
