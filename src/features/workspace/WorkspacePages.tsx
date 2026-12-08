@@ -261,12 +261,12 @@ export function SmartMatchPage() {
 
   async function sendRequest(match: (typeof matches)[number]['matches'][number], item: RequirementItem, requestQuantity: number) {
     if (!requirement) return
-    const alreadySent = state.requests.some((request) =>
+    const existingRequest = state.requests.find((request) =>
       request.requirementId === requirement.id &&
       request.requirementItemId === item.id &&
-      request.assetId === match.asset.id &&
-      request.status !== 'Cancelled'
+      request.assetId === match.asset.id
     )
+    const alreadySent = Boolean(existingRequest)
     if (alreadySent) {
       setNotice('A request for this item and listing has already been submitted.')
       return
