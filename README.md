@@ -88,8 +88,8 @@ flowchart TD
 2. A requester submits a single-category requirement with quantity, minimum condition, dates, location, and optional total budget.
 3. SmartMatch filters and ranks listings and explains satisfied constraints and warnings.
 4. The requester submits a request for a selected listing and quantity.
-5. The request is approved or declined in the local prototype.
-6. An approved rental creates a booking; approved SELL and REUSE requests reduce the listed quantity.
+5. The request is validated by the server and stored with a pending status.
+6. Owner approval, inventory allocation and booking creation are not enabled yet.
 
 A match is not a booking. SmartMatch runs in the browser against published listings returned by the API, while the server revalidates category, path, condition, quantity, currency, budget and dates before storing a request. Pending requests do not reserve inventory. Owner decisions and booking allocation are not enabled.
 
@@ -107,11 +107,11 @@ SmartMatch is implemented as a deterministic, explainable requirement-based disc
 
 **Expected result:** eligible listings with clear reasons for their ranking. If no listing satisfies the hard constraints, the system should explain why rather than fabricate a match.
 
-The current form handles one asset category per requirement. Multi-item requests and partial fulfillment across suppliers are future work. Current match scoring checks category, minimum condition, quantity, date coverage, location, and total budget. Match explanations show satisfied criteria and warnings.
+The current form handles one asset category per requirement. Multi-item requests and partial fulfillment across suppliers are future work. Current match scoring checks category, minimum condition, quantity, date coverage, location, budget and currency compatibility. Match explanations show satisfied criteria and warnings.
 
 ## MVP Scope and Status
 
-The core interaction loop is implemented as a browser-local prototype. Records persist in the current browser's local storage and can be used to exercise the workflow end to end.
+The shared listing and submission backend is connected. Asset listings persist in Supabase and are discoverable across devices. Requirement and request records are also written to Supabase, while the current UI keeps their history in the originating browser because a cross-device inbox is not yet available.
 
 | Capability | Status |
 | --- | --- |
