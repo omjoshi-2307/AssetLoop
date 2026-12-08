@@ -2,7 +2,7 @@
 -- The parent requirement keeps shared location, dates and requester details.
 -- Each child item has its own category, path, quantity, condition and budget.
 
-create table public.requirement_items (
+create table if not exists public.requirement_items (
   id uuid primary key default gen_random_uuid(),
   requirement_id uuid not null references public.requirements(id) on delete cascade,
   label text not null,
@@ -22,27 +22,27 @@ create table public.requirement_items (
   constraint requirement_items_currency_check check (currency ~ '^[A-Z]{3}$')
 );
 
-create index requirement_items_requirement_idx
+create index if not exists requirement_items_requirement_idx
   on public.requirement_items (requirement_id, created_at);
 
 alter table public.requirement_items enable row level security;
 grant all privileges on table public.requirement_items to service_role;
 
 alter table public.asset_requests
-  add column requirement_item_id uuid references public.requirement_items(id) on delete restrict;
+  add column if not exists requirement_item_id uuid references public.requirement_items(id) on delete restrict;
 
 alter table public.asset_requests
-  drop constraint one_active_request_per_requirement_listing;
+  drop constraint if exists one_active_request_per_requirement_listing;
 
-create unique index one_request_per_requirement_item_listing
+create unique index if not exists one_request_per_requirement_item_listing
   on public.asset_requests (asset_id, requirement_item_id)
   where requirement_item_id is not null;
 
-create unique index one_request_per_legacy_requirement_listing
+create unique index if not exists one_request_per_legacy_requirement_listing
   on public.asset_requests (asset_id, requirement_id)
   where requirement_item_id is null;
 
-create index asset_requests_requirement_item_idx
+create index if not exists asset_requests_requirement_item_idx
   on public.asset_requests (requirement_item_id)
   where requirement_item_id is not null;
 
