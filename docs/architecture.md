@@ -1,226 +1,163 @@
 # AssetLoop — Architecture
 
-## 1. Purpose and status
+## 1. Purpose and current status
 
-This document separates the architecture that exists in the repository today from the target architecture for the MVP.
+This document distinguishes the current repository from the target MVP architecture.
 
-AssetLoop is currently a React single-page application with a public landing page and responsive workspace shell. The workspace contains no seeded business records or fabricated metrics. Supabase is prepared as an integration boundary, but the repository does not yet contain a connected production backend, authentication flow, database schema, or transactional marketplace workflows.
+The current application is a React single-page application with a public landing page and workspace interface. Workspace pages currently provide UI scaffolding and honest empty states. Persistent domain workflows must be implemented and verified before they are described as live.
 
-## 2. Current technology stack
+AssetLoop is intentionally designed as a public application without account-based access. Public availability does not mean unrestricted database access.
 
-| Layer | Technology | Current use |
+## 2. Technology stack
+
+| Layer | Technology | Responsibility |
 | --- | --- | --- |
-| UI runtime | React 19 | Component-based application |
-| Language | TypeScript 6 | Application and component types |
-| Build/dev server | Vite 8 | Development and production build |
-| Styling | Tailwind CSS v4 | Utility styling and theme tokens |
-| UI primitives | shadcn/ui + Base UI | Shared accessible UI building blocks |
-| Routing | React Router 7 | Client-side route configuration |
-| Icons | Lucide React | Interface iconography |
-| Backend SDK | Supabase JS | Client boundary prepared; not yet connected |
+| UI | React 19 | Component-based interface |
+| Language | TypeScript | Typed application and domain logic |
+| Build | Vite 8 | Development and production builds |
+| Styling | Tailwind CSS v4 | Design tokens and responsive styles |
+| UI primitives | shadcn/ui + Base UI | Reusable accessible controls |
+| Routing | React Router 7 | Client-side routes |
+| Data platform | Supabase PostgreSQL | Persistent domain records |
+| Server operations | Vercel Functions | Validated public operations and sensitive actions |
+| Deployment | Vercel | Frontend and server functions |
 
-The versions above describe the package manifest at the time this document was updated. The lockfile is the reproducible dependency reference.
+The lockfile is the reproducible dependency reference.
 
 ## 3. Current source layout
 
-\`\`\`text
+```text
 src/
-├── app/
-│   ├── App.tsx
-│   ├── router.tsx
-│   └── providers/
-│       └── AppProviders.tsx
+├── app/                 # Application composition and router
 ├── components/
-│   ├── layout/
-│   │   ├── AppHeader.tsx
-│   │   ├── AppFooter.tsx
-│   │   ├── RootLayout.tsx
-│   │   └── RoutePlaceholder.tsx
-│   └── ui/                   # shadcn/ui primitives
-├── config/
-│   ├── env.ts
-│   └── navigation.ts
-├── features/
-│   └── dashboard/
-│       └── OverviewPage.tsx
-├── lib/
-│   ├── supabase/
-│   │   └── client.ts
-│   └── utils.ts
-├── styles/
-│   └── globals.css
-├── types/
-│   └── navigation.ts
-└── main.tsx
-\`\`\`
+│   ├── layout/          # Shared application shell
+│   └── ui/              # Reusable UI primitives
+├── config/              # Environment and navigation configuration
+├── features/            # Product feature modules
+├── lib/                 # Shared utilities and data clients
+├── styles/              # Global styles and design tokens
+├── types/               # Shared TypeScript types
+└── main.tsx             # Browser entry point
+```
 
-Feature folders are introduced when implementation begins. The architecture document may describe planned modules, but empty placeholder directories should not be added solely to make the tree look complete.
+Feature modules should be added as working functionality is implemented; do not create empty folders solely to make the architecture appear complete.
 
-## 4. Application composition and routing
+## 4. Application composition
 
-- \`src/main.tsx\` bootstraps the React application.
-- \`src/app/App.tsx\` composes the application-level providers and router.
-- \`src/app/router.tsx\` defines the React Router route tree.
-- \`src/components/layout/RootLayout.tsx\` provides the shared top-navigation shell, content canvas, and footer.
-- \`src/components/layout/AppHeader.tsx\` provides the brand masthead, responsive primary navigation, and an honest notification connection state.
-- \`src/components/layout/AppFooter.tsx\` provides the consistent workspace footer.
-- \`src/components/layout/RoutePlaceholder.tsx\` provides honest module empty states until domain workflows are implemented.
-- \`src/config/navigation.ts\` stores shared route and navigation metadata.
+- `src/main.tsx` bootstraps React.
+- `src/app/App.tsx` composes application providers and routing.
+- `src/app/router.tsx` defines routes.
+- Shared layout components provide navigation and page structure.
+- Feature modules own their UI and domain-specific behavior.
+- Shared domain rules must not be duplicated across page components.
 
-### Current routes
+Current workspace routes include overview, marketplace, assets, bookings, requests, SmartMatch, analytics, and settings. A route placeholder is not a completed feature.
 
-| Path | Current page |
+## 5. Target request flow
+
+```mermaid
+flowchart TD
+    Browser["Public React client"] -->|Read public listing data| DB["PostgreSQL"]
+    Browser -->|Submit validated request| API["Vercel server functions"]
+    API --> Validate["Validate payload and rate limit"]
+    Validate --> Domain["Apply domain rules"]
+    Domain --> DB
+    DB --> Result["Minimal response"]
+    Result --> Browser
+    Owner["Scoped owner action link"] --> API
+```
+
+The browser must not hold privileged database credentials. Public reads should expose only the fields needed by the marketplace. Writes and sensitive state transitions should pass through narrow server-side operations.
+
+## 6. Data access and environment
+
+- Browser configuration may contain the project URL and publishable key only.
+- Privileged database credentials remain server-side.
+- Never place a database password, service-role key, or other private secret in a `VITE_*` variable.
+- Keep local environment files out of version control.
+- Validate required environment variables at application startup or function initialization.
+- Return minimal response objects; do not expose internal columns by default.
+
+## 7. Domain modules
+
+| Module | Responsibility |
 | --- | --- |
-| \`/\` | Overview dashboard |
-| \`/marketplace\` | Placeholder |
-| \`/assets\` | Placeholder |
-| \`/bookings\` | Placeholder |
-| \`/requests\` | Placeholder |
-| \`/smartmatch\` | Placeholder |
-| \`/analytics\` | Placeholder |
-| \`/settings\` | Placeholder |
-| \`*\` | Not-found fallback |
+| Assets and listings | Asset descriptions, quantity, condition, mode, location, and terms |
+| Requirements | Multi-item demand and requester constraints |
+| SmartMatch | Deterministic eligibility and explainable ranking |
+| Requests | Enquiries, owner decisions, and status transitions |
+| Bookings | Confirmed rental allocations and availability |
+| Analytics | Metrics derived from persisted records |
 
-The route placeholders are navigation scaffolding, not implemented business modules. Replace a placeholder only when the corresponding feature has a real page and meaningful behavior.
+Keep matching and availability calculations in independently testable domain modules rather than embedding them in React components.
 
-## 5. Current workspace data flow
+## 8. SmartMatch pipeline
 
-The overview does not import local demo records or fabricate metrics. It displays a clear connection state and neutral empty-state descriptions for assets, requests, bookings, and analytics.
+1. Validate and normalize the requirement.
+2. Retrieve a bounded set of active candidate listings.
+3. Filter by utilization path, category, specifications, and condition.
+4. For rentals, calculate available quantity for the entire requested date range.
+5. Evaluate location and budget compatibility.
+6. Rank eligible candidates using documented deterministic rules.
+7. Return concise match reasons and unmet constraints.
 
-Current behavior is intentionally limited:
-- Navigation routes to the relevant workspace modules.
-- Module placeholders explain that their workflows are not implemented yet.
-- Notifications explain that the notification workflow is not connected.
-- No dashboard search, activity filters, sample asset previews, or simulated analytics are presented.
+Do not label deterministic rules as AI. If an AI-assisted parser is added later, its output must be validated and passed through the same eligibility checks.
 
-There are no current marketplace API requests or persistent mutations. The Supabase client boundary exists, but it is not connected to live domain data.
+## 9. Booking integrity and concurrency
 
-## 6. Design system — AssetLoop Monochrome
+Rental availability is a critical business invariant.
 
-The current approved palette is intentionally restrained and defined in \`src/styles/globals.css\`.
+- A browser-side availability result is advisory only.
+- The server must re-check availability at approval time.
+- The final reservation must be atomic.
+- Use a consistent start-inclusive/end-exclusive date interval convention.
+- Pending requests must not reduce available stock unless a defined expiring hold is implemented.
+- Enforce legal status transitions at the database boundary.
+- Test concurrent approvals to prove that the same units cannot be allocated twice.
 
-| Token | Value | Usage |
-| --- | --- | --- |
-| Primary black | \`#0d0d0d\` | Primary actions, strong text, active navigation |
-| Secondary charcoal | \`#2b2b2b\` | Supporting text, borders, secondary surfaces |
-| Light surface | \`#e6e6e6\` | Main canvas and light surfaces |
+Use PostgreSQL transactions, constraints, and suitable row/range locking or a carefully reviewed database function. Choose the exact mechanism based on the final schema and verify it with tests.
 
-The public site and workspace share one AssetLoop symbol and wordmark. The workspace uses a brand masthead, a dedicated horizontal primary-navigation row on wide screens, a mobile navigation drawer, a spacious content canvas, and a consistent footer. Module pages use editorial empty states until real workflows exist; do not add fabricated activity, inventory, or status records.
+## 10. Public operations and owner-action controls
 
-Use strong text/surface contrast, clear focus states, semantic navigation, and responsive spacing. Avoid decorative gradients, glass effects, crowded navigation, and unnecessary animation.
+The application has no account-based access. Sensitive operations must therefore be capability-scoped rather than exposed as unrestricted public mutations.
 
-## 7. Environment and Supabase boundary
+A possible owner-action design:
+- Generate a cryptographically secure, high-entropy random secret on the server.
+- Store only a cryptographic hash of the secret.
+- Scope the record to one listing or request and a limited set of permitted actions.
+- Set an expiry and single-use/revocation behavior.
+- Compare secrets in constant time where applicable.
+- Never log the raw secret or include it in analytics.
+- Rate-limit action attempts and return generic errors.
+- Keep privileged database operations server-side.
 
-- \`src/config/env.ts\` reads the browser-safe \`VITE_SUPABASE_URL\` and \`VITE_SUPABASE_PUBLISHABLE_KEY\` settings.
-- \`src/lib/supabase/client.ts\` validates those environment variables and exports the reusable Supabase client instance (throwing a clear developer-friendly error if missing).
-- \`.env.example\` documents the expected variable names.
-- A local \`.env.local\` file is ignored by Git and must never be committed.
+A secret action link is not proof of a person's legal identity or business ownership. Do not claim formal verification. If a safe owner-action flow is not implemented, keep sensitive owner actions unavailable.
 
-The current workspace shell can run without Supabase credentials and does not seed business records. No production project connection should be assumed.
+## 11. Database protection
 
-**Security:** every \`VITE_*\` value is exposed to the browser. Only a publishable/anon key belongs there. Never put a service-role key, database password, or other privileged secret in frontend code.
-
-## 8. Target MVP architecture
-
-The following is a proposed implementation direction, not a description of existing services.
-
-\`\`\`text
-React + TypeScript client
-        |
-        | Supabase client (publishable key)
-        v
-Supabase Auth
-        |
-        v
-PostgreSQL + Row Level Security
-        |
-        +---- Asset and listing records
-        +---- Organization membership and roles
-        +---- Requirements and requests
-        +---- Availability and bookings
-        +---- Transaction/workflow status
-        |
-        +---- Supabase Storage (asset images/documents)
-\`\`\`
-
-### Suggested domain entities
-
-| Entity | Purpose |
-| --- | --- |
-| organizations | Business or institution workspace |
-| profiles | User profile associated with an authenticated account |
-| organization_members | Membership and role within an organization |
-| assets | Physical asset identity and owner organization |
-| asset_listings | RENT, SELL, or REUSE offer details |
-| availability_blocks | Unavailable periods, maintenance, and confirmed reservations |
-| requirements | Requester's structured need, including multiple item lines |
-| requirement_items | Category, quantity, specification, and requested terms per line |
-| requests | Owner-facing enquiry or action request |
-| bookings | Approved rental reservation and lifecycle status |
-| asset_events | Optional audit trail for status, handover, and return changes |
-
-This is a conceptual model. Final table design, constraints, indexes, and migrations must be reviewed before implementation.
-
-## 9. SmartMatch service design
-
-Start with a deterministic matching function that can be unit-tested independently of the UI and database.
-
-### Matching pipeline
-
-1. Validate the requirement and normalize categories, dates, location, and budget.
-2. Retrieve candidate listings that are active and relevant to the requested utilization path.
-3. Apply hard eligibility constraints such as category/specification, condition, and minimum quantity.
-4. For rentals, calculate availability for the entire requested date range, accounting for overlapping reservations and holds.
-5. Evaluate location and budget suitability.
-6. Rank eligible candidates using a documented score.
-7. Return match reasons and unmet constraints with each result.
-
-Do not use an AI label for deterministic filtering. If AI-assisted parsing is added later, parsed fields must be validated and passed through the same eligibility checks.
-
-### Bulk requirement behavior
-
-A requirement may contain several line items, such as laptops, projectors, and chairs. The first implementation should clearly show eligible listings per line item. If supply is aggregated across multiple owners, the result must expose each owner's contribution and must revalidate each reservation independently.
-
-## 10. Booking integrity and concurrency
-
-Rental availability is a business-critical invariant.
-
-- A client-side availability check is only advisory.
-- The backend must re-check available quantity when a request is approved.
-- The reservation operation must be atomic to prevent two approvals from allocating the same units.
-- Date intervals should use one documented convention consistently (prefer start-inclusive, end-exclusive intervals for overlap calculations).
-- Pending requests must not be treated as confirmed reservations unless an explicit expiring hold mechanism is implemented.
-- Booking state transitions must be validated server-side.
-
-An implementation may use a PostgreSQL transaction and suitable locking or a database function to enforce quantity constraints. The exact mechanism must be chosen and tested when the schema is designed.
-
-## 11. Authorization and data protection
-
-When Supabase persistence is introduced:
-
-- Enable Row Level Security on every organization-scoped table.
-- Derive access from authenticated identity and organization membership.
-- Restrict asset and listing mutations to authorized owner-organization members.
-- Restrict request and booking visibility to the relevant requester and owner organizations.
-- Validate input on the server/database boundary; client-side validation improves usability but is not a security control.
-- Use Storage policies for asset images and documents.
-- Never expose privileged keys in browser code.
-- Avoid trusting organization IDs or role claims supplied by the client without verifying membership.
-
-RLS policies and authorization tests are release requirements for multi-organization data.
+- Enable Row Level Security on every exposed table.
+- Grant browser roles only the minimum required read access.
+- Revoke direct public writes to sensitive tables.
+- Expose public listing fields through a narrow view or server endpoint.
+- Use parameterized queries.
+- Apply database constraints for positive quantities, valid dates, and allowed states.
+- Keep internal notes, contact details, action-token hashes, and operational metadata out of public responses.
+- Use server-side transactions for capacity changes.
+- Review database policies and grants before deployment.
 
 ## 12. Engineering quality gates
 
-For each implementation task:
+For every implementation task:
 
-1. Inspect the relevant code and current route/data contracts before editing.
-2. Keep domain logic separate from presentation components.
-3. Use TypeScript types for domain entities and workflow states.
-4. Validate user inputs and handle loading, empty, error, and success states.
-5. Preserve keyboard access, focus visibility, and responsive behavior.
-6. Add tests for business rules, especially availability, quantities, matching, authorization, and state transitions.
-7. Run \`npm run lint\` and \`npm run build\`.
-8. Verify affected routes and interactions in a browser.
-9. Update documentation when implementation status or architecture changes.
+1. Inspect the current code and data contracts.
+2. Keep UI, domain rules, data access, and server operations separated.
+3. Use TypeScript types for payloads and workflow states.
+4. Validate all untrusted input at the server boundary.
+5. Handle loading, empty, error, and success states.
+6. Add tests for business rules and failure cases.
+7. Preserve semantic HTML, keyboard access, focus visibility, and responsive behavior.
+8. Run `npm run lint` and `npm run build`.
+9. Verify the affected workflow in a browser.
+10. Update documentation only after implementation status is verified.
 
-Do not mark a feature complete because a page renders. Completion requires working behavior and validation against its acceptance criteria.
+A page rendering is not evidence that a workflow is complete.
