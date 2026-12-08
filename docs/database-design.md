@@ -4,14 +4,14 @@
 
 ## 1. Design goals
 
-The database supports public, account-free asset discovery and request submission through server-side Vercel Functions. Sensitive owner operations remain disabled until a scoped control mechanism is implemented.
+The database supports public, account-free asset discovery and request submission through server-side Vercel Functions. Sensitive owner operations use one-time high-entropy capability keys; the raw keys are shown once and only SHA-256 hashes are stored.
 
 Core requirements:
 - Persist asset listings and structured requirements.
 - Support RENT, SELL, and REUSE.
 - Calculate rental availability accurately.
 - Record requests and owner decisions.
-- Prevent over-allocation under concurrent operations.
+- Prevent over-allocation under concurrent operations using database row locks and atomic booking functions.
 - Keep public data separate from private operational data.
 - Avoid unrestricted browser-side mutations.
 
@@ -22,9 +22,9 @@ Core requirements:
 | `asset_listings` | Shared offer details, quantity, utilization path, condition, location, price, availability and private owner contact fields |
 | `requirements` | Single-category demand, quantity, condition, location, budget, currency, dates and private requester contact fields |
 | `asset_requests` | A pending request connecting one listing to one requirement |
-| `bookings` | Reserved allocation record; the table exists but no booking API is enabled |
+| `bookings` | Owner-authorized rental reservation with date range, quantity and lifecycle status |
 
-Multi-item requirement items, owner-action tokens, availability blocks and event history are not implemented.
+Multi-item requirement items, availability blocks and booking event history are not implemented. Owner capability hashes are stored on `asset_listings.owner_access_token_hash`.
 
 ## 3. Core field and constraint guidance
 
@@ -47,17 +47,14 @@ Applied fields:
 A request references one listing and one requirement. It stores requested quantity, dates, message, status and timestamp. Server-side submission rechecks path, category, condition, quantity, currency, budget and listing availability dates. Pending requests do not reserve inventory.
 
 ### bookings
-The table includes a unique request reference, listing and requirement references, quantity, dates and status. No booking-creation endpoint or atomic inventory allocation function is currently enabled.
+The table includes a unique request reference, listing and requirement references, quantity, dates and status. Approved RENT requests can be converted into bookings through `public.create_booking_for_approved_request`. The function locks the listing row, rechecks the approved request and date range, sums overlapping upcoming/active bookings, and inserts at most one booking per request. A unique request reference and idempotent existing-booking check prevent duplicate creation.
 
-### owner_action_tokens
-Suggested fields:
-- `id` UUID primary key.
-- `token_hash` unique, non-null hash of a high-entropy random secret.
-- `resource_type` and `resource_id` identifying the single listing or request.
-- `allowed_action` constrained to a narrow action set.
-- `expires_at`, `used_at`, `revoked_at`, `created_at`.
-
-Never store the raw secret. Never return token hashes to the browser. Action secrets must be generated and checked by server-side code, expire, and be single-use where the operation permits.
+### Owner capability key
+- `asset_listings.owner_access_token_hash` stores a unique SHA-256 hash of a 256-bit random owner key.
+- The raw key is returned only once when a listing is created and is never stored in the database.
+- The key authorizes access only to that listing's request inbox and booking operations.
+- The server hashes the supplied bearer key and compares it with the stored hash before performing owner actions.
+- Listings created before this mechanism was introduced have no key and need a future recovery flow.
 
 ## 4. Public data boundary
 
@@ -95,11 +92,11 @@ RLS and SQL privileges are separate controls. The service key bypasses RLS, so e
 2. A request cannot allocate more than the eligible quantity.
 3. Rental date ranges use start-inclusive/end-exclusive semantics.
 4. Overlap checks must include all active confirmed reservations and applicable availability blocks.
-5. The final approval operation must lock or otherwise serialize the affected inventory.
-6. Re-read and validate the listing, request status, dates, and quantity inside the transaction.
-7. Update the booking and availability allocation in the same transaction.
-8. Roll back all changes if any invariant fails.
-9. Test concurrent approval attempts against the same inventory.
+5. Booking creation locks the affected listing row to serialize competing reservations.
+6. The database re-reads and validates listing status, request approval, path, dates, and quantity inside the transaction.
+7. It sums all overlapping upcoming/active bookings before inserting the new booking.
+8. A unique request reference and idempotent lookup prevent duplicate booking creation.
+9. Roll back the transaction if any invariant fails. Live public availability summaries are a separate follow-up.
 
 Do not rely on a client-side availability check or a sequence of independent writes.
 
@@ -114,8 +111,10 @@ Current operations and remaining work:
 | Update or close listing | Requires a scoped owner action; not implemented |
 | POST `/api/requirements` | Positive quantity, valid dates, budget/currency and contact validation — implemented |
 | POST `/api/requests` | Active listing, path/category/condition/quantity/date/currency/budget compatibility — implemented |
-| Owner decision | Scoped owner action, permitted transition and current request state — not implemented |
-| Confirm rental | Atomic availability re-check and reservation transaction — not implemented |
+| Owner decision | One-time owner capability, pending-state conditional update — implemented |
+| POST `/api/bookings` | Owner capability, approved RENT request, locked listing, overlapping quantity check, one booking per request — implemented |
+| GET `/api/bookings` | Owner capability, listing-scoped booking list — implemented |
+| PATCH `/api/bookings` | Owner capability and date-constrained upcoming/active/completed/cancelled transitions — implemented |
 | Public match results | SmartMatch runs in the browser using shared listing data; no server match endpoint |
 
 Every operation should have explicit request and response schemas. Reject unknown or immutable fields rather than silently accepting them.
@@ -147,4 +146,4 @@ Before applying a schema migration:
 - Test public reads and rejected writes using the actual deployed roles.
 - Test concurrent booking attempts and transaction rollback behavior.
 
-The current server API supports GET/POST on `/api/assets`, POST on `/api/requirements`, and POST on `/api/requests`. Requirements and requests are written to PostgreSQL, but no cross-device read/inbox endpoint is exposed yet. There is no booking API, owner approval endpoint, or atomic reservation function. Update the status as these workflows are implemented and verified.
+The current server API supports GET/POST on `/api/assets`, POST on `/api/requirements`, POST on `/api/requests`, GET/POST on `/api/owner-requests`, and GET/POST/PATCH on `/api/bookings`. Owner request and booking reads are listing-scoped by the one-time capability key. Requester-side cross-device history and live public availability recalculation remain pending.
