@@ -37,7 +37,7 @@ export default async function handler(req, res) {
 
       const { data, error } = await db
         .from('asset_requests')
-        .select('id,asset_id,requirement_id,quantity,start_date,end_date,message,status,created_at,requirements(title,location,requester_name,requester_email,notes),bookings(id)')
+        .select('id,asset_id,requirement_id,requirement_item_id,quantity,start_date,end_date,message,status,created_at,requirements(title,location,requester_name,requester_email,notes),requirement_items(label),bookings(id)')
         .eq('asset_id', owner.id)
         .order('created_at', { ascending: false })
         .limit(100)
@@ -47,6 +47,7 @@ export default async function handler(req, res) {
         id: row.id,
         assetId: row.asset_id,
         requirementId: row.requirement_id,
+        ...(row.requirement_item_id ? { requirementItemId: row.requirement_item_id } : {}),
         quantity: row.quantity,
         startDate: row.start_date,
         endDate: row.end_date,
@@ -57,6 +58,7 @@ export default async function handler(req, res) {
         bookingEligible: owner.path === 'RENT',
         requester: row.requirements ? {
           requirementTitle: row.requirements.title,
+          itemLabel: row.requirement_items?.label ?? null,
           location: row.requirements.location,
           name: row.requirements.requester_name,
           email: row.requirements.requester_email,
