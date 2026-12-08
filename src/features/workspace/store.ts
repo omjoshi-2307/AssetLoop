@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { EMPTY_STATE, type AssetLoopState } from './domain'
+import { fetchSharedAssets } from './api'
 
 const STORAGE_KEY = 'assetloop.workspace.v1'
 const CHANGE_EVENT = 'assetloop:workspace-change'
@@ -24,6 +25,7 @@ function readState(): AssetLoopState {
 }
 
 let snapshot = readState()
+let backendStatus: 'idle' | 'loading' | 'ready' | 'error' = 'idle'
 
 function notify(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHANGE_EVENT))
@@ -56,6 +58,26 @@ function subscribe(callback: () => void): () => void {
   return () => {
     window.removeEventListener(CHANGE_EVENT, callback)
     window.removeEventListener('storage', handleStorage)
+  }
+}
+
+export function useWorkspaceBackendStatus(): typeof backendStatus {
+  return useSyncExternalStore(subscribe, () => backendStatus, () => 'idle')
+}
+
+export async function hydrateWorkspaceAssets(): Promise<void> {
+  backendStatus = 'loading'
+  notify()
+  try {
+    const sharedAssets = await fetchSharedAssets()
+    const localDrafts = snapshot.assets.filter((asset) => asset.storageScope !== 'shared')
+    saveWorkspaceState({ ...snapshot, assets: [...sharedAssets, ...localDrafts] })
+    backendStatus = 'ready'
+    notify()
+  } catch (error) {
+    backendStatus = 'error'
+    notify()
+    throw error
   }
 }
 
