@@ -34,7 +34,7 @@ export const APP_ROUTES: readonly AppRouteDefinition[] = [
   },
   {
     id: 'assets',
-    label: 'My Assets',
+    label: 'Published Assets',
     path: '/app/assets',
     description: 'Manage owned inventory, availability windows, and listing visibility.',
     module: 'features/assets',
