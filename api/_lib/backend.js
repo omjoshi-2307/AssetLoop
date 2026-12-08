@@ -45,7 +45,11 @@ export function readJsonBody(req) {
 
   if (typeof body === 'string') {
     if (Buffer.byteLength(body, 'utf8') > 20_000) throw new Error('Request body is too large.')
-    return JSON.parse(body)
+    try {
+      return JSON.parse(body)
+    } catch {
+      throw new Error('A valid JSON request body is required.')
+    }
   }
 
   throw new Error('A valid JSON request body is required.')
