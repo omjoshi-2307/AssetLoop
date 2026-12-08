@@ -120,7 +120,7 @@ export default async function handler(req, res) {
         p_asset_id: owner.id,
         p_request_id: requestId,
       })
-      data = result.data
+      data = Array.isArray(result.data) ? result.data[0] : result.data
       error = result.error
     } else {
       const result = await db
