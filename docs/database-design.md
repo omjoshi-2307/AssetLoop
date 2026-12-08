@@ -1,10 +1,10 @@
 # AssetLoop — Database Design and Security
 
-> **Status:** Target MVP database design. This document is a design specification; it does not claim that migrations or tables have already been applied.
+> **Status:** The core schema is applied in the AssetLoop Supabase project and tracked by `supabase/migrations/20261208043024_assetloop_core_backend_schema.sql`. The four live tables are `asset_listings`, `requirements`, `asset_requests`, and `bookings`. RLS is enabled on all four; only the server-side `service_role` has table privileges, and no `anon` or `authenticated` policies are configured.
 
 ## 1. Design goals
 
-The database must support a public, account-free asset discovery and request workflow while protecting inventory integrity and sensitive owner operations.
+The database supports public, account-free asset discovery and request submission through server-side Vercel Functions. Sensitive owner operations remain disabled until a scoped control mechanism is implemented.
 
 Core requirements:
 - Persist asset listings and structured requirements.
@@ -28,7 +28,7 @@ Core requirements:
 | `owner_action_tokens` | Hashed, scoped, expiring action secrets for sensitive owner operations |
 | `asset_events` | Append-only operational events where needed for traceability |
 
-The schema should be kept as small as possible for the MVP. Add tables only when a real workflow requires them.
+The applied schema is intentionally limited to the four core tables. Multi-item requirement tables, owner-action tokens, availability blocks and event history are not implemented.
 
 ## 3. Core field and constraint guidance
 
@@ -87,7 +87,7 @@ Do not expose:
 
 Prefer a narrow public view or server endpoint over broad table access.
 
-## 5. Database privileges and RLS
+## 5. Applied database privileges and RLS
 
 - Enable Row Level Security on every table in an exposed schema.
 - Grant only the minimum SELECT access needed for public discovery.
@@ -157,4 +157,4 @@ Before applying a schema migration:
 - Test public reads and rejected writes using the actual deployed roles.
 - Test concurrent booking attempts and transaction rollback behavior.
 
-This document is a proposed design. Update its status only after migrations and verification have actually been completed.
+The current server API supports GET/POST on `/api/assets`, POST on `/api/requirements`, and POST on `/api/requests`. Requirements and requests are written to PostgreSQL, but no cross-device read/inbox endpoint is exposed yet. There is no booking API, owner approval endpoint, or atomic reservation function. Update the status as these workflows are implemented and verified.
