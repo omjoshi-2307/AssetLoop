@@ -8,7 +8,7 @@ AssetLoop is a B2B-oriented platform concept for connecting underutilized busine
 
 The three intended utilization paths are **RENT, SELL, and REUSE**.
 
-> **Project status:** The shared Supabase schema is applied and tracked in `supabase/migrations`. Vercel API routes support public marketplace reads, asset listing creation, requirement and request submission, owner request decisions, and owner-controlled rental bookings. Published assets are shared across devices; requester-side history is still cached in the originating browser. Owner approval and date-checked rental booking creation are implemented through one-time owner capability keys. Multi-item requirements, live availability recalculation, abuse controls, and the production security review remain outstanding. Authentication is intentionally not part of this product.
+> **Project status:** The shared Supabase schema is applied and tracked in `supabase/migrations`. Vercel API routes support public marketplace reads, asset listing creation, requirement and request submission, owner request decisions, and owner-controlled rental bookings. Published assets are shared across devices; requester-side history is still cached in the originating browser. Owner approval and date-checked rental booking creation are implemented through one-time owner capability keys. Multi-item requirements, abuse controls, and the production security review remain outstanding. Authentication is intentionally not part of this product.
 
 ---
 
@@ -92,7 +92,7 @@ flowchart TD
 6. The listing owner retrieves requests with a one-time owner access key and can approve or decline each request.
 7. An approved RENT request can be converted into a booking through an atomic database operation that rechecks date-overlapping inventory.
 
-A match is not a booking. SmartMatch runs in the browser against published listings returned by the API, while the server revalidates category, path, condition, quantity, currency, budget and dates before storing a request. Pending requests do not reserve inventory. Owner decisions and booking management are protected by a high-entropy capability key; only its SHA-256 hash is stored in the database. An approved RENT request can create one booking. The database serializes booking creation per listing, checks existing overlapping reservations, and rejects over-allocation. Booking status transitions are date- and state-constrained.
+A match is not a booking. SmartMatch runs in the browser against published listings returned by the API, while the server revalidates category, path, condition, quantity, currency, budget and dates before storing a request. Pending requests do not reserve inventory. Owner decisions and booking management are protected by a high-entropy capability key; only its SHA-256 hash is stored in the database. An approved RENT request can create one booking. The database serializes booking creation per listing, calculates peak concurrent reservations across the requested date range, and rejects over-allocation. Booking status transitions are date- and state-constrained.
 
 ## SmartMatch
 
@@ -108,7 +108,7 @@ SmartMatch is implemented as a deterministic, explainable requirement-based disc
 
 **Expected result:** eligible listings with clear reasons for their ranking. If no listing satisfies the hard constraints, the system should explain why rather than fabricate a match.
 
-The current form handles one asset category per requirement. Multi-item requests and partial fulfillment across suppliers are future work. Current match scoring checks category, minimum condition, quantity, date coverage, location, budget and currency compatibility. Match explanations show satisfied criteria and warnings.
+The current form handles one asset category per requirement. Rental availability is recalculated for the exact requested date range using the peak concurrent reserved quantity; a listing is eligible only when enough units remain throughout the full period. Multi-item requests and partial fulfillment across suppliers are future work. Current match scoring checks category, minimum condition, quantity, date coverage, location, budget and currency compatibility. Match explanations show satisfied criteria and warnings.
 
 ## MVP Scope and Status
 
@@ -127,7 +127,7 @@ The shared listing and submission backend is connected. Asset listings persist i
 | Owner request inbox and approve/decline decisions | Implemented for listings created after owner keys were introduced; key-protected server API |
 | Owner-authorized booking creation with atomic overlapping-date inventory checks | Implemented through a database function and `/api/bookings` |
 | Owner booking retrieval and date-constrained status management | Implemented through `/api/bookings` and the Bookings workspace |
-| Live date-based marketplace availability recalculation | Pending |
+| Date-range rental availability from concurrent upcoming/active bookings | Implemented through database calculations and SmartMatch refresh |
 | Multi-item requirements and partial fulfilment across suppliers | Pending |
 | Rate limiting, abuse prevention and production security review | Pending |
 
