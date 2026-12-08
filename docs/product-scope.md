@@ -143,9 +143,9 @@ If a safe owner-action mechanism cannot be completed and tested, keep that opera
 
 1. Listing quantities must be positive integers.
 2. Requested quantities must be positive and cannot exceed the currently eligible supply.
-3. Rental end date must be later than start date.
-4. Use one consistent date interval convention; start-inclusive/end-exclusive intervals are recommended.
-5. Overlapping confirmed allocations must be included in availability calculations.
+3. Rental end date must be on or after the start date.
+4. Rental date ranges are inclusive at both ends throughout the current MVP.
+5. Rental availability must use peak concurrent confirmed allocations across every day in the requested period; cancelled and completed bookings do not reserve units.
 6. A match is not a reservation.
 7. Approval must re-check availability inside an atomic database operation.
 8. Concurrent approvals must not allocate the same units twice.
