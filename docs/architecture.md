@@ -27,11 +27,17 @@ The lockfile is the reproducible dependency reference.
 ## 3. Current source layout
 
 ```text
+api/
+├── _lib/                # Server-only Supabase client and validation
+├── assets.js            # Public listing read and listing creation
+├── requirements.js      # Requirement submission
+└── requests.js          # Server-side request validation and submission
+supabase/
+└── migrations/          # Versioned PostgreSQL schema
+tests/                   # Domain and backend tests
 src/
 ├── app/                 # Application composition and router
-├── components/
-│   ├── layout/          # Shared application shell
-│   └── ui/              # Reusable UI primitives
+├── components/          # Layout and reusable UI primitives
 ├── config/              # Environment and navigation configuration
 ├── features/            # Product feature modules
 ├── lib/                 # Shared utilities and data clients
@@ -57,36 +63,33 @@ Current workspace routes include overview, marketplace, published assets, bookin
 
 ```mermaid
 flowchart TD
-    Browser["Public React client"] -->|Read public listing data| DB["PostgreSQL"]
-    Browser -->|Submit validated request| API["Vercel server functions"]
-    API --> Validate["Validate payload and rate limit"]
-    Validate --> Domain["Apply domain rules"]
-    Domain --> DB
-    DB --> Result["Minimal response"]
+    Browser["Public React client"] -->|GET /api/assets| API["Vercel Functions"]
+    Browser -->|POST listing / requirement / request| API
+    API --> Validate["Validate payload and business rules"]
+    Validate --> DB["Supabase PostgreSQL"]
+    DB --> Result["Allowlisted response"]
     Result --> Browser
-    Owner["Scoped owner action link"] --> API
 ```
 
-The browser does not hold privileged database credentials. `/api/assets` exposes only allowlisted listing fields and omits owner contact details. Listing, requirement and request writes pass through server-side operations. Owner decisions and booking transitions remain disabled.
+The browser does not hold privileged database credentials. `/api/assets` exposes only allowlisted listing fields and omits owner contact details. Listing, requirement and request writes pass through server-side operations. No owner decisions or booking transitions are exposed.
 
 ## 6. Current data access and environment
 
-- Browser configuration may contain the project URL and publishable key only.
-- Privileged database credentials remain server-side.
-- Never place a database password, service-role key, or other private secret in a `VITE_*` variable.
+- Vercel Functions require `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in the server environment.
+- The secret key must never use a `VITE_*` variable or enter the browser bundle.
+- The frontend calls same-origin `/api/*` routes; Vite alone does not emulate these serverless routes.
 - Keep local environment files out of version control.
-- Validate required environment variables at application startup or function initialization.
-- Return minimal response objects; do not expose internal columns by default.
+- API responses use explicit allowlists and omit owner contact details.
 
 ## 7. Domain modules
 
 | Module | Responsibility |
 | --- | --- |
 | Assets and listings | Asset descriptions, quantity, condition, mode, location, and terms |
-| Requirements | Multi-item demand and requester constraints |
+| Requirements | Single-category demand and requester constraints |
 | SmartMatch | Deterministic eligibility and explainable ranking |
-| Requests | Enquiries, owner decisions, and status transitions |
-| Bookings | Confirmed rental allocations and availability |
+| Requests | Pending enquiries; owner decisions are not enabled |
+| Bookings | Schema exists; no booking API is enabled |
 | Analytics | Metrics derived from persisted records |
 
 Keep matching and availability calculations in independently testable domain modules rather than embedding them in React components.
@@ -103,7 +106,7 @@ Keep matching and availability calculations in independently testable domain mod
 
 Do not label deterministic rules as AI. If an AI-assisted parser is added later, its output must be validated and passed through the same eligibility checks.
 
-## 9. Booking integrity and concurrency
+## 9. Future booking integrity and concurrency
 
 Rental availability is a critical business invariant.
 
@@ -117,11 +120,11 @@ Rental availability is a critical business invariant.
 
 Use PostgreSQL transactions, constraints, and suitable row/range locking or a carefully reviewed database function. Choose the exact mechanism based on the final schema and verify it with tests.
 
-## 10. Public operations and owner-action controls
+## 10. Future public operations and owner-action controls
 
 The application has no account-based access. Sensitive operations must therefore be capability-scoped rather than exposed as unrestricted public mutations.
 
-A possible owner-action design:
+A possible owner-action design, if later approved:
 - Generate a cryptographically secure, high-entropy random secret on the server.
 - Store only a cryptographic hash of the secret.
 - Scope the record to one listing or request and a limited set of permitted actions.
