@@ -169,8 +169,9 @@ export function matchRequirement(
       else warnings.push(`Only ${availableQuantity} of ${requirement.quantity} requested units available`)
       if (asset.availableFrom <= requirement.startDate && asset.availableTo >= requirement.endDate) { score += 15; reasons.push('Dates covered') }
       else warnings.push('Listing dates do not fully cover the requirement')
-      if (asset.currency === requirement.currency && (requirement.budget === null || asset.price * requirement.quantity <= requirement.budget)) { score += 5; reasons.push('Within budget') }
-      else if (requirement.budget !== null) warnings.push('Price or currency needs review')
+      if (asset.currency !== requirement.currency) warnings.push('Currency differs')
+      else if (requirement.budget !== null && asset.price * requirement.quantity > requirement.budget) warnings.push('Total cost exceeds the budget')
+      else { score += 5; reasons.push(requirement.budget === null ? 'Currency matches' : 'Within budget') }
       const conditionRank: Record<AssetCondition, number> = { New: 4, Good: 3, Fair: 2, 'Needs repair': 1 }
       const minimumCondition = requirement.condition ?? 'Any'
       if (minimumCondition === 'Any' || conditionRank[asset.condition] >= conditionRank[minimumCondition]) { score += 5; reasons.push('Condition is suitable') }
