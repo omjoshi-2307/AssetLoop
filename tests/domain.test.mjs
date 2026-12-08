@@ -90,6 +90,22 @@ test('SmartMatch ranks a listing that satisfies the full requirement', () => {
   assert.ok(results[0].reasons.includes('Quantity available'))
 })
 
+test('multi-item requirements can be matched independently by category and quantity', () => {
+  const projector = { ...asset, id: 'asset-projector', category: 'Audio-visual equipment', title: 'HD projector' }
+  const laptop = { ...asset, id: 'asset-laptop', category: 'Computing equipment', title: 'Business laptop' }
+  const items = [
+    { id: 'item-projector', label: 'Projector', category: 'Audio-visual equipment', path: 'RENT', quantity: 1, condition: 'Any', budget: 700, currency: 'INR' },
+    { id: 'item-laptop', label: 'Laptop', category: 'Computing equipment', path: 'RENT', quantity: 2, condition: 'Good', budget: 1200, currency: 'INR' },
+  ]
+  const state = { assets: [projector, laptop], requirements: [], requests: [], bookings: [] }
+  const projectorMatches = matchRequirement({ ...requirement, ...items[0] }, state)
+  const laptopMatches = matchRequirement({ ...requirement, ...items[1] }, state)
+  assert.deepEqual(projectorMatches.map((match) => match.asset.id), ['asset-projector'])
+  assert.deepEqual(laptopMatches.map((match) => match.asset.id), ['asset-laptop'])
+  assert.equal(projectorMatches[0].availableQuantity, 5)
+  assert.equal(laptopMatches[0].availableQuantity, 5)
+})
+
 test('SmartMatch flags a total budget shortfall', () => {
   const results = matchRequirement({ ...requirement, budget: 500 }, { assets: [asset], requirements: [], requests: [], bookings: [] })
   assert.ok(results[0].warnings.includes('Total cost exceeds the budget'))
