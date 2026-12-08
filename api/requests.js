@@ -27,10 +27,10 @@ export default async function handler(req, res) {
     const db = getDatabase()
     const [assetResult, requirementResult] = await Promise.all([
       db.from('asset_listings')
-        .select('id,path,category,quantity,available_quantity,status,available_from,available_to')
+        .select('id,path,category,quantity,available_quantity,condition,price,currency,status,available_from,available_to')
         .eq('id', assetId).maybeSingle(),
       db.from('requirements')
-        .select('id,path,category,quantity,start_date,end_date')
+        .select('id,path,category,quantity,condition,budget,currency,start_date,end_date')
         .eq('id', requirementId).maybeSingle(),
     ])
 
@@ -39,11 +39,19 @@ export default async function handler(req, res) {
     const requirement = requirementResult.data
 
     if (!asset || !requirement) return sendJson(res, 404, { error: 'The selected listing or requirement was not found.' })
+    const conditionRank = { 'Needs repair': 0, Fair: 1, Good: 2, New: 3 }
+    const meetsCondition = requirement.condition === 'Any' ||
+      conditionRank[asset.condition] >= conditionRank[requirement.condition]
+    const totalCost = Number(asset.price) * quantity
+    const withinBudget = requirement.budget === null ||
+      (asset.currency.trim() === requirement.currency.trim() && totalCost <= Number(requirement.budget))
+
     if (asset.status !== 'active' || asset.path !== requirement.path ||
         asset.category !== requirement.category || quantity !== requirement.quantity ||
-        quantity > asset.available_quantity || startDate !== requirement.start_date ||
-        endDate !== requirement.end_date || startDate < asset.available_from ||
-        endDate > asset.available_to) {
+        quantity > asset.available_quantity || !meetsCondition || !withinBudget ||
+        asset.currency.trim() !== requirement.currency.trim() ||
+        startDate !== requirement.start_date || endDate !== requirement.end_date ||
+        startDate < asset.available_from || endDate > asset.available_to) {
       return sendJson(res, 409, { error: 'The listing no longer satisfies this requirement.' })
     }
 
