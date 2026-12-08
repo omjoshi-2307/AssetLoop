@@ -6,275 +6,241 @@
 
 **Product promise:** Don't let valuable business assets sit idle. Put them back to work.
 
-AssetLoop connects organizations that have underused equipment or infrastructure with organizations and event teams that need affordable access to those resources. It supports three asset lifecycle outcomes: **RENT**, **SELL**, and **REUSE**.
+AssetLoop connects organizations with underutilized equipment to organizations that need access to those resources. Its three lifecycle paths are **RENT**, **SELL**, and **REUSE**.
 
-The product is not intended to be a generic consumer classifieds clone. Its core value is structured B2B asset utilization: quantities, dates, availability, location, owner decisions, and requirement-based discovery.
+The product focuses on structured business requirements: quantities, dates, availability, location, condition, owner decisions, and explainable discovery.
 
 ## 2. Problem statement
 
-Businesses and institutions often own useful equipment that remains idle between projects, during quiet periods, or after an event. Meanwhile, startups, small businesses, training institutes, coworking spaces, and event organizers need equipment but may not have the budget or long-term need to purchase it.
+Businesses and institutions may own useful equipment that remains idle between projects, during quiet periods, or after events. At the same time, startups, small businesses, training institutes, and event organizers need similar equipment but may not have the budget or long-term need to purchase it.
 
-The two sides are difficult to connect efficiently. A general listing alone does not solve the operational questions:
+The two sides are difficult to connect efficiently:
+- Suitable supply is difficult to discover.
+- Requirements are often spread across calls, messages, and spreadsheets.
+- Listings may omit quantity, condition, dates, or location.
+- A category match does not prove that the requested quantity is available.
+- Manual coordination makes requests and allocation status difficult to track.
 
-- Is the required quantity available?
-- Is it available for the exact dates?
-- Is the asset in an acceptable condition?
-- Is the owner willing to rent, sell, or redistribute it?
-- Is the location practical for the requester?
-- Can an owner review and approve the request without double-booking the asset?
+AssetLoop aims to make existing supply discoverable and requirements actionable.
 
-AssetLoop aims to make these details discoverable and actionable in one workflow.
-
-## 3. Target users and roles
-
-An organization can participate as both a supplier and a requester. Roles describe what a user is doing in a workflow, not necessarily mutually exclusive account types.
+## 3. Participants and use cases
 
 ### Asset owner
+A business or institution that controls equipment and can offer it for rental, sale, or reuse.
 
-A business, institution, or organization that controls equipment and can publish it for rental, sale, or reuse.
-
-Typical needs:
-- Record assets and quantities.
-- Describe condition, location, and permitted use.
-- Set rental rates and availability.
-- Review incoming requests.
-- Track confirmed bookings and asset returns.
+Needs:
+- Publish accurate listings.
+- Set quantities, condition, location, and terms.
+- Review requests.
+- Track allocation and returns.
 
 ### Requester
+A startup, small business, institution, department, or project team seeking equipment.
 
-A startup, small business, department, project team, or institution seeking equipment.
-
-Typical needs:
+Needs:
 - Discover relevant assets.
-- Compare availability, condition, location, and cost.
-- Submit a structured enquiry or request.
-- Track the owner's response.
+- Compare quantity, condition, location, dates, and cost.
+- Submit a structured request.
+- Track the outcome.
 
 ### Event organizer
+A priority requester scenario because events often need multiple categories in bulk for a defined period.
 
-A hackathon, conference, workshop, training program, exhibition, or other event organizer. This is a priority requester scenario because event requirements are often temporary, date-specific, and high-volume.
+Example: 40 laptops, 5 projectors, and 40 chairs for a two-day event, within a defined budget and service area.
 
-Example requirement:
-- 40 laptops
-- 5 projectors
-- 40 chairs
-- Two-day rental period
-- A specified delivery/pickup location
-- A defined budget
+## 4. Core lifecycle workflows
 
-The product should support a single structured requirement containing multiple asset categories and quantities, rather than forcing the organizer to search for each item as an unrelated consumer purchase.
+### RENT
+Temporary access while the owner retains the asset.
 
-## 4. Core asset lifecycle workflows
-
-### RENT — temporary access and recurring value
-
-Owners offer assets for a defined period while retaining ownership.
-
-Required listing information:
-- Asset name and category.
-- Available quantity.
-- Condition and relevant specifications.
-- Location.
-- Rental rate and rate unit (for example, per day or per week).
-- Availability dates or calendar.
-- Pickup/delivery terms.
+Required listing data:
+- Asset name, category, specifications, and condition.
+- Offered quantity.
+- Location and service area.
+- Rate, rate unit, and currency.
+- Availability and rental terms.
 
 Target workflow:
-1. Owner publishes a rental listing.
-2. Requester selects dates and quantity or submits a multi-item requirement.
-3. The system checks that the requested quantity is available for the full period.
-4. Request is sent to the owner.
-5. Owner approves or declines.
-6. Approval creates a confirmed booking and reserves the approved quantity.
-7. Handover and return statuses can be recorded as later workflow steps.
+1. Publish a rental listing.
+2. Submit requested quantity and dates.
+3. Check date overlap and available quantity.
+4. Submit a request.
+5. Record the owner's decision.
+6. Confirm the allocation atomically.
+7. Track handover and return when those capabilities are implemented.
 
-### SELL — permanent ownership transfer
+### SELL
+Permanent transfer of surplus equipment.
 
-Owners publish surplus or decommissioned assets for sale.
-
-Required listing information:
-- Asset name, category, quantity, condition, and specifications.
-- Asking price or price basis.
+Required listing data:
+- Name, category, quantity, specifications, and condition.
+- Asking price and currency.
 - Location and handover terms.
-- Photos or supporting documents when available.
 
-Target workflow:
-1. Owner publishes a sale listing.
-2. Buyer submits a purchase enquiry or offer.
-3. Owner reviews and responds.
-4. The parties coordinate the transaction outside the MVP unless a later payment feature is explicitly implemented.
-5. Listing quantity/status is updated after the owner records completion.
+The MVP may support enquiries and owner-recorded status. It must not imply that payments or legal transfer are platform-managed.
 
-### REUSE — extend useful asset life
+### REUSE
+Redistribution or transfer of useful surplus resources.
 
-Owners make suitable surplus resources available for redistribution, internal transfer, or circular reuse.
+Required listing data:
+- Asset, quantity, condition, and suitability.
+- Location and transfer terms.
+- Any agreed cost or free-transfer terms.
 
-Required listing information:
-- Asset and available quantity.
-- Condition and suitability.
-- Current location.
-- Transfer or pickup terms.
-- Whether the transfer is internal, free, or otherwise governed by an agreed arrangement.
+Do not claim completed donation, recycling, or environmental accounting unless supported by implemented workflows and reliable evidence.
 
-Target workflow:
-1. Owner publishes a reuse listing.
-2. A requester identifies a suitable resource.
-3. The owner reviews the reuse request.
-4. The parties coordinate transfer.
-5. The asset record is updated to reflect its new allocation.
+## 5. SmartMatch requirements
 
-REUSE should not be presented as a completed donation, recycling, or carbon-accounting service unless those capabilities are actually implemented.
-
-## 5. Product differentiator: requirement-based SmartMatch
-
-SmartMatch is the planned matching capability that connects structured demand to eligible supply.
+SmartMatch must be deterministic, explainable, and independently testable.
 
 ### Inputs
-
-- Asset category and optional specifications.
+- Utilization path.
+- Category and specifications.
 - Required quantity.
-- Required start and end dates for rentals.
-- Requester location or acceptable service area.
-- Budget or price ceiling.
-- Requested utilization path: RENT, SELL, or REUSE.
+- Rental start and end dates.
+- Location or service area.
+- Budget and currency.
+- Minimum acceptable condition.
 
-### Initial matching logic
+### Matching sequence
+1. Validate and normalize the requirement.
+2. Filter by active listing, utilization path, category, and specification.
+3. Exclude unsuitable condition or inactive supply.
+4. For rentals, check date overlap and available quantity.
+5. Evaluate location and budget.
+6. Rank eligible candidates with documented scoring.
+7. Return match reasons and unmet constraints.
 
-The first implementation should be deterministic and explainable, not an opaque AI claim.
+Never describe a category-only result as available. A bulk requirement may be fulfilled by several suppliers only when each contribution is explicit and independently checked.
 
-1. Filter out listings that do not match the requested utilization path and category.
-2. Exclude listings that are inactive or do not meet essential condition/specification requirements.
-3. For rentals, check date overlap and available quantity for the entire requested period.
-4. Evaluate location/service-area suitability.
-5. Compare the price with the requester's budget.
-6. Rank eligible candidates using a documented score and show why each candidate matched or failed.
+## 6. MVP modules
 
-A result must never be described as available merely because its category matches. Quantity and date availability are essential rental constraints.
-
-For a bulk request, the interface may show multiple eligible suppliers. Combining quantities across suppliers is a separate matching behavior and must clearly show the contribution and availability of each supplier; it must not silently imply that one supplier can fulfill the whole requirement.
-
-### Explainability
-
-Each match should show relevant reasons such as:
-- Category and specification match.
-- Quantity available.
-- Date availability.
-- Distance or service-area fit.
-- Price within or above budget.
-
-If no suitable match exists, show which constraints prevented a match rather than fabricating a result.
-
-## 6. MVP modules and requirements
-
-| Module | Intended responsibility | Current repository status |
+| Module | Responsibility | Acceptance evidence |
 | --- | --- | --- |
-| Overview | KPIs, utilization summary, recent activity, asset summaries | Workspace shell and truthful empty states; live data integration pending |
-| Marketplace | Browse, search, and filter RENT/SELL/REUSE listings | Placeholder route |
-| My Assets | Create, view, edit, and manage owned asset records | Placeholder route |
-| Bookings | View rental requests, confirmed bookings, and date ranges | Placeholder route |
-| Requests | Submit and review incoming/outgoing requests | Placeholder route |
-| SmartMatch | Match structured requirements to suitable supply | Placeholder route |
-| Analytics | Show utilization and recovery indicators from real records | Placeholder route |
-| Settings | Organization profile and preferences | Placeholder route |
+| Overview | Summaries derived from real workflow records | Metrics trace to persisted data |
+| Marketplace | Browse and filter active listings | Filters return correct records |
+| My Assets | Create and manage asset listings | Validated create/update flows |
+| Requirements | Submit multi-item needs | Quantities and dates validated |
+| SmartMatch | Find and explain eligible supply | Deterministic matching tests |
+| Requests | Submit and review requests | Correct status transitions |
+| Bookings | Track approved rental allocations | No overbooking under concurrency |
+| Analytics | Summarize actual utilization | Reproducible metric definitions |
 
-### MVP functional scope (planned)
+## 7. Public workflow and owner-operation boundary
 
-- Asset listing CRUD with clear validation.
-- RENT, SELL, and REUSE listing modes.
-- Search and filters by category, location, mode, condition, and availability.
-- Structured bulk requirements with multiple asset lines and quantities.
-- Date-aware rental availability checks.
-- Explainable rule-based SmartMatch.
-- Request submission and owner accept/decline actions.
-- Booking status and reserved-quantity updates.
-- A dashboard based on persisted application records rather than hard-coded sample metrics.
+AssetLoop is intentionally designed as a public application without account-based access or account screens.
 
-### Explicitly out of scope for the first MVP
+Public access must not grant unrestricted control over every record. The application must separate:
+- Public listing discovery.
+- Validated requirement and request submission.
+- Sensitive listing edits and owner decisions.
 
-- Integrated payment processing or escrow.
-- Automated delivery, transport, or logistics dispatch.
-- Real-time chat or video calls.
+Sensitive owner operations must be implemented through narrowly scoped server-side controls, such as high-entropy, expiring, single-use action links whose secret values are stored only as hashes. These controls must be scoped to a specific listing or request, rate-limited, revocable, and excluded from logs and analytics. Do not expose privileged database operations directly to the browser.
+
+If a safe owner-action mechanism cannot be completed and tested, keep that operation unavailable rather than presenting an insecure public approval button.
+
+## 8. Business rules and data integrity
+
+1. Listing quantities must be positive integers.
+2. Requested quantities must be positive and cannot exceed the currently eligible supply.
+3. Rental end date must be later than start date.
+4. Use one consistent date interval convention; start-inclusive/end-exclusive intervals are recommended.
+5. Overlapping confirmed allocations must be included in availability calculations.
+6. A match is not a reservation.
+7. Approval must re-check availability inside an atomic database operation.
+8. Concurrent approvals must not allocate the same units twice.
+9. Status transitions must follow an explicit state machine.
+10. Currency values are comparable only when their currencies match.
+11. Public responses must not disclose private contact details, action secrets, or internal operational data.
+12. Every server operation must validate identifiers and allowed state transitions.
+
+## 9. Six judging parameters
+
+### Code Quality
+- Strict TypeScript domain types.
+- Separation of presentation, domain logic, data access, and server operations.
+- Reusable validation and matching modules.
+- Small, cohesive components and functions.
+- Consistent naming and error handling.
+- No dead code or misleading placeholders.
+
+### Security
+- Untrusted-input validation at server boundaries.
+- Minimal database grants and Row Level Security on exposed tables.
+- No privileged keys in browser bundles.
+- Parameterized queries and safe output rendering.
+- Scoped owner action controls, expiry, revocation, and rate limits.
+- Database constraints for quantity, date, and state invariants.
+- Safe error messages and secret-free logs.
+
+### Efficiency
+- Index common marketplace filters and date lookups.
+- Filter and paginate at the database layer.
+- Avoid N+1 queries and over-fetching.
+- Use deterministic matching with bounded candidate sets.
+- Use transactions for inventory changes.
+- Monitor query plans and frontend bundle size.
+
+### Testing
+- Unit tests for validation, matching, date overlap, and quantity calculations.
+- Integration tests for database constraints and server operations.
+- Concurrency tests for booking approval.
+- Negative tests for invalid payloads and expired/reused action links.
+- UI tests for empty, loading, success, and error states.
+- Reproducible lint and production build checks.
+
+### Accessibility
+- Semantic landmarks and heading hierarchy.
+- Labels and instructions for all form controls.
+- Full keyboard operation and visible focus.
+- Accessible names for icon-only controls.
+- Sufficient contrast and no color-only status indicators.
+- Programmatically associated validation messages.
+- Responsive layouts and reduced-motion support.
+
+### Problem Statement Alignment
+Every major feature must map to one of the root challenges:
+- Underutilized assets → RENT, SELL, REUSE listings.
+- Poor discovery → searchable marketplace.
+- Unstructured demand → multi-item requirements.
+- Unsuitable search results → quantity/date-aware SmartMatch.
+- Manual coordination → request and allocation tracking.
+- Unmeasured utilization → metrics based on real records.
+
+Features that do not strengthen this path should be deferred.
+
+## 10. Out of scope for the first MVP
+
+- Integrated payments, escrow, or payouts.
+- Automated logistics and delivery dispatch.
+- Real-time chat or video.
 - Advanced AI valuation or demand forecasting.
-- Automated condition grading from photographs.
-- ERP, CMMS, or procurement integrations.
-- Insurance underwriting or legal verification services.
-- Carbon-emissions calculations without a defensible methodology and source data.
+- Automated condition grading from photos.
+- ERP and procurement integrations.
+- Formal insurance, legal, or business verification services.
+- Quantified emissions or ESG claims without a defensible methodology.
 
-These may be considered after the core lifecycle is reliable.
+## 11. MVP acceptance journey
 
-## 7. Important business rules
+The core journey is complete only when:
+1. A listing can be created with valid category, quantity, condition, location, mode, and terms.
+2. A requester can submit a multi-item requirement.
+3. SmartMatch returns only eligible listings with explanations.
+4. A request can be submitted for a specific quantity and date range.
+5. The owner decision is performed through a controlled operation.
+6. Approval reserves the correct quantity atomically.
+7. Concurrent requests cannot oversell the same inventory.
+8. The resulting status is visible to the relevant participants through the supported public workflow.
+9. Invalid and expired operations are rejected.
+10. Automated tests cover the critical business rules.
 
-1. **Ownership and control:** Only an authorized owner or organization member may create or change that organization's asset listings.
-2. **Quantity integrity:** A request cannot reserve more units than are available for the requested period.
-3. **Date integrity:** Rental end date must be later than start date. Availability checks must consider overlapping confirmed reservations and any active holds.
-4. **No double booking:** The final reservation operation must re-check availability atomically on the backend; a client-side check alone is insufficient.
-5. **Owner approval:** A request is not a confirmed booking until the owner approves it and the reservation is successfully recorded.
-6. **Status clarity:** Enquiry, pending request, approved booking, active rental, returned, declined, and cancelled states must not be conflated.
-7. **Honest verification:** Do not label users or listings as verified without a real verification process.
-8. **Transparent matching:** SmartMatch must show its constraints and reasons; it must not invent stock, availability, or prices.
+## 12. Success indicators
 
-## 8. Trust, operations, and business model
-
-### Initial trust approach
-
-The MVP should provide clear organization and owner details, asset condition descriptions, request history, and explicit approval states. Formal business verification, contracts, insurance, dispute handling, and audit-grade handover evidence are future capabilities unless implemented separately.
-
-### Initial logistics approach
-
-For the MVP, owners and requesters coordinate pickup or delivery directly and record agreed terms. AssetLoop should not imply that it operates a delivery network.
-
-### Potential revenue model
-
-Potential future revenue streams include a fee on completed rentals or sales, paid organization subscriptions, and promoted business listings. These are business hypotheses, not implemented payment features or validated revenue.
-
-## 9. Current implementation versus roadmap
-
-### Implemented in the current repository baseline
-
-- React, TypeScript, and Vite project foundation.
-- React Router configuration and shared application shell.
-- Responsive desktop/mobile navigation.
-- Sapphire & Slate styling foundation.
-- Workspace overview with honest empty states and no seeded business records.
-- Supabase client configuration boundary and environment template.
-
-### Not yet implemented
-
-- User authentication and organization membership.
-- Persistent database records.
-- Asset creation/editing workflows.
-- Functional marketplace search over persisted listings.
-- Requirement submission and SmartMatch.
-- Rental availability reservation and booking lifecycle.
-- Sale and reuse request processing.
-- Production analytics and notifications.
-- Payment, logistics, and formal verification integrations.
-
-The implementation status should be updated whenever a feature is completed and validated. A visual placeholder is not a completed workflow.
-
-## 10. MVP acceptance criteria
-
-The MVP should not be considered functionally complete until a demonstrable end-to-end journey works:
-
-1. An owner creates a listing with category, quantity, condition, location, mode, and relevant price/availability details.
-2. An event organizer submits a multi-item requirement with quantities, dates, location, and budget.
-3. SmartMatch returns only eligible listings and explains the match criteria.
-4. The organizer submits a request for a selected quantity and date range.
-5. The owner can approve or decline the request.
-6. Approval reserves the correct quantity and prevents overlapping requests from overselling the same units.
-7. The requester and owner can see the resulting status.
-8. Dashboard summaries reflect the actual records and workflow changes.
-9. Invalid inputs and unauthorized access are rejected.
-10. Core workflows have automated tests for quantity, date overlap, approval, and authorization rules.
-
-## 11. Product success indicators
-
-Once real data exists, useful indicators include:
+Once real data exists, measure:
 - Listed and available asset quantities.
-- Share of listed assets actively rented or reused.
-- Rental request approval and completion rates.
-- Time from requirement submission to suitable match.
-- Quantity of assets redeployed through reuse.
-- Owner-reported rental income and sale recovery value.
+- Rental and reuse allocation quantities.
+- Request approval and completion rates.
+- Time from requirement submission to eligible match.
+- Owner-reported rental income or sale recovery value.
 
-Do not publish environmental impact or avoided-emissions figures without an explicit calculation method, assumptions, and reliable data sources.
+Do not publish fabricated metrics or quantified environmental impact.
