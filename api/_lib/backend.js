@@ -155,6 +155,7 @@ export function toPublicRequest(row) {
     id: row.id,
     assetId: row.asset_id,
     requirementId: row.requirement_id,
+    ...(row.requirement_item_id ? { requirementItemId: row.requirement_item_id } : {}),
     quantity: row.quantity,
     startDate: row.start_date,
     endDate: row.end_date,
