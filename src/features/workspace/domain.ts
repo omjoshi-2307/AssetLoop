@@ -32,6 +32,7 @@ export interface AssetListing {
   contactName: string
   contactEmail: string
   createdAt: string
+  storageScope?: 'shared' | 'local'
 }
 
 export interface Requirement {
