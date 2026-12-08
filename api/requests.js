@@ -12,6 +12,7 @@ export default async function handler(req, res) {
     const body = readJsonBody(req)
     const assetId = body.assetId
     const requirementId = body.requirementId
+    const requirementItemId = body.requirementItemId ?? null
     const quantity = Number(body.quantity)
     const startDate = body.startDate
     const endDate = body.endDate
@@ -19,33 +20,47 @@ export default async function handler(req, res) {
 
     if (typeof assetId !== 'string' || !UUID_PATTERN.test(assetId) ||
         typeof requirementId !== 'string' || !UUID_PATTERN.test(requirementId) ||
+        (requirementItemId !== null && (typeof requirementItemId !== 'string' || !UUID_PATTERN.test(requirementItemId))) ||
         !isPositiveInteger(quantity) || !isDate(startDate) || !isDate(endDate) ||
         endDate < startDate) {
       return sendJson(res, 400, { error: 'The request contains invalid or incomplete fields.' })
     }
 
     const db = getDatabase()
-    const [assetResult, requirementResult] = await Promise.all([
+    const [assetResult, requirementResult, itemResult] = await Promise.all([
       db.from('asset_listings')
         .select('id,path,category,quantity,available_quantity,condition,price,currency,status,available_from,available_to')
         .eq('id', assetId).maybeSingle(),
       db.from('requirements')
-        .select('id,path,category,quantity,condition,budget,currency,start_date,end_date')
+        .select('id,title,path,category,quantity,condition,location,budget,currency,start_date,end_date')
         .eq('id', requirementId).maybeSingle(),
+      requirementItemId
+        ? db.from('requirement_items')
+          .select('id,requirement_id,label,category,path,quantity,condition,budget,currency')
+          .eq('id', requirementItemId).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
     ])
 
-    if (assetResult.error || requirementResult.error) throw assetResult.error || requirementResult.error
+    if (assetResult.error || requirementResult.error || itemResult.error) {
+      throw assetResult.error || requirementResult.error || itemResult.error
+    }
+
     const asset = assetResult.data
     const requirement = requirementResult.data
+    const item = itemResult.data
 
     if (!asset || !requirement) return sendJson(res, 404, { error: 'The selected listing or requirement was not found.' })
+    if (requirementItemId && (!item || item.requirement_id !== requirementId)) {
+      return sendJson(res, 404, { error: 'The selected requirement item was not found.' })
+    }
 
+    const target = item || requirement
     const conditionRank = { 'Needs repair': 0, Fair: 1, Good: 2, New: 3 }
-    const meetsCondition = requirement.condition === 'Any' ||
-      conditionRank[asset.condition] >= conditionRank[requirement.condition]
+    const meetsCondition = target.condition === 'Any' ||
+      conditionRank[asset.condition] >= conditionRank[target.condition]
     const totalCost = Number(asset.price) * quantity
-    const withinBudget = requirement.budget === null ||
-      (asset.currency.trim() === requirement.currency.trim() && totalCost <= Number(requirement.budget))
+    const withinBudget = target.budget === null ||
+      (asset.currency.trim() === target.currency.trim() && totalCost <= Number(target.budget))
 
     let availableQuantity = asset.available_quantity
     if (asset.path === 'RENT') {
@@ -58,26 +73,27 @@ export default async function handler(req, res) {
       availableQuantity = Number(data) || 0
     }
 
-    if (asset.status !== 'active' || asset.path !== requirement.path ||
-        asset.category !== requirement.category || quantity !== requirement.quantity ||
+    if (asset.status !== 'active' || asset.path !== target.path ||
+        asset.category !== target.category || quantity !== target.quantity ||
         quantity > availableQuantity || !meetsCondition || !withinBudget ||
-        asset.currency.trim() !== requirement.currency.trim() ||
+        asset.currency.trim() !== target.currency.trim() ||
         startDate !== requirement.start_date || endDate !== requirement.end_date ||
         startDate < asset.available_from || endDate > asset.available_to) {
-      return sendJson(res, 409, { error: 'The listing no longer satisfies this requirement for the selected dates.' })
+      return sendJson(res, 409, { error: 'The listing no longer satisfies this requirement item for the selected dates.' })
     }
 
     const { data, error } = await db
       .from('asset_requests')
       .insert({
-        asset_id: assetId, requirement_id: requirementId, quantity,
-        start_date: startDate, end_date: endDate, message, status: 'pending',
+        asset_id: assetId, requirement_id: requirementId,
+        requirement_item_id: requirementItemId,
+        quantity, start_date: startDate, end_date: endDate, message, status: 'pending',
       })
-      .select('id,asset_id,requirement_id,quantity,start_date,end_date,message,status,created_at')
+      .select('id,asset_id,requirement_id,requirement_item_id,quantity,start_date,end_date,message,status,created_at')
       .single()
 
     if (error) {
-      if (error.code === '23505') return sendJson(res, 409, { error: 'A request already exists for this listing and requirement.' })
+      if (error.code === '23505') return sendJson(res, 409, { error: 'A request for this listing and requirement item already exists.' })
       throw error
     }
 
