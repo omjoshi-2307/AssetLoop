@@ -130,6 +130,7 @@ export function getAvailableQuantity(
   startDate: string,
   endDate: string,
 ): number {
+  if (startDate < asset.availableFrom || endDate > asset.availableTo) return 0
   const reserved = bookings
     .filter((booking) => booking.assetId === asset.id)
     .filter((booking) => booking.status !== 'Cancelled' && booking.status !== 'Completed')
@@ -166,7 +167,7 @@ export function matchRequirement(
       else warnings.push(`Only ${availableQuantity} of ${requirement.quantity} requested units available`)
       if (asset.availableFrom <= requirement.startDate && asset.availableTo >= requirement.endDate) { score += 15; reasons.push('Dates covered') }
       else warnings.push('Listing dates do not fully cover the requirement')
-      if (asset.currency === requirement.currency && (requirement.budget === null || asset.price <= requirement.budget)) { score += 5; reasons.push('Within budget') }
+      if (asset.currency === requirement.currency && (requirement.budget === null || asset.price * requirement.quantity <= requirement.budget)) { score += 5; reasons.push('Within budget') }
       else if (requirement.budget !== null) warnings.push('Price or currency needs review')
 
       return { asset, availableQuantity, score, reasons, warnings }
