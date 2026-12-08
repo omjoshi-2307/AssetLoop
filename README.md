@@ -8,7 +8,7 @@ AssetLoop is a B2B-oriented platform concept for connecting underutilized busine
 
 The three intended utilization paths are **RENT, SELL, and REUSE**.
 
-> **Project status:** The shared Supabase schema is applied and tracked in `supabase/migrations`. Vercel API routes support public marketplace reads, asset listing creation, requirement and request submission, owner request decisions, and owner-controlled rental bookings. Published assets are shared across devices; requester-side history is still cached in the originating browser. Owner approval and date-checked rental booking creation are implemented through one-time owner capability keys. Multi-item requirements, abuse controls, and the production security review remain outstanding. Authentication is intentionally not part of this product.
+> **Project status:** The shared Supabase schema is applied and tracked in `supabase/migrations`. Vercel API routes support public marketplace reads, asset listing creation, requirement and request submission, owner request decisions, and owner-controlled rental bookings. Published assets are shared across devices; requester-side history is still cached in the originating browser. Owner approval and date-checked rental booking creation are implemented through one-time owner capability keys. Multi-item requirements are implemented with independently matchable items and item-scoped requests. Partial fulfilment across suppliers, abuse controls, and the production security review remain outstanding. Authentication is intentionally not part of this product.
 
 ---
 
@@ -85,7 +85,7 @@ flowchart TD
 ```
 
 1. A listing is created with category, quantity, condition, location, utilization path, price, and availability dates.
-2. A requester submits a single-category requirement with quantity, minimum condition, dates, location, and optional total budget.
+2. A requester submits one requirement containing one or more items, each with its own category, utilization path, quantity, minimum condition, and optional budget, plus shared dates and location.
 3. SmartMatch filters and ranks listings and explains satisfied constraints and warnings.
 4. The requester submits a request for a selected listing and quantity.
 5. The request is validated by the server and stored with a pending status.
@@ -108,7 +108,7 @@ SmartMatch is implemented as a deterministic, explainable requirement-based disc
 
 **Expected result:** eligible listings with clear reasons for their ranking. If no listing satisfies the hard constraints, the system should explain why rather than fabricate a match.
 
-The current form handles one asset category per requirement. Rental availability is recalculated for the exact requested date range using the peak concurrent reserved quantity; a listing is eligible only when enough units remain throughout the full period. Multi-item requests and partial fulfillment across suppliers are future work. Current match scoring checks category, minimum condition, quantity, date coverage, location, budget and currency compatibility. Match explanations show satisfied criteria and warnings.
+A requirement can contain up to 20 independently matchable items. Each item is evaluated against listings by category, utilization path, condition, quantity, date coverage, location, budget and currency. Requests are submitted against a specific requirement item and listing. Rental availability is recalculated for the exact requested date range using peak concurrent reservations. Partial fulfilment of one item across multiple suppliers remains future work. Current match scoring checks category, minimum condition, quantity, date coverage, location, budget and currency compatibility. Match explanations show satisfied criteria and warnings.
 
 ## MVP Scope and Status
 
@@ -121,14 +121,15 @@ The shared listing and submission backend is connected. Asset listings persist i
 | Server-side Supabase client using a secret key outside browser code | Implemented |
 | Public marketplace listing read with private contact fields excluded | Implemented |
 | Asset listing creation and shared marketplace persistence | Implemented through API |
-| Structured single-category requirement submission | Persisted through API; local history cache |
+| Multi-item requirement submission (up to 20 items) | Persisted atomically with item-level records |
 | Deterministic SmartMatch with condition, quantity, date, location, budget and currency fit | Implemented and covered by domain tests |
 | Server-side request validation and persistence | Implemented through API |
 | Owner request inbox and approve/decline decisions | Implemented for listings created after owner keys were introduced; key-protected server API |
 | Owner-authorized booking creation with atomic overlapping-date inventory checks | Implemented through a database function and `/api/bookings` |
 | Owner booking retrieval and date-constrained status management | Implemented through `/api/bookings` and the Bookings workspace |
 | Date-range rental availability from concurrent upcoming/active bookings | Implemented through database calculations and SmartMatch refresh |
-| Multi-item requirements and partial fulfilment across suppliers | Pending |
+| Multi-item requirements and item-scoped requests | Implemented |
+| Partial fulfilment of one item across multiple suppliers | Pending |
 | Rate limiting, abuse prevention and production security review | Pending |
 
 Published asset listings are shared across devices. Requirement and request history is stored in the database but is not yet exposed through a cross-device inbox; the current UI retains those records in the originating browser. Owner decisions are available through a bearer capability key generated at listing creation. The raw key is shown once and must be saved by the owner; only its SHA-256 hash is stored. Listings created before this capability was added have no owner key and cannot use the owner inbox until a safe recovery flow is designed. Payments, delivery, handover verification, and legal transfer are not implemented. No seeded business inventory or fabricated impact metrics are presented as real.
