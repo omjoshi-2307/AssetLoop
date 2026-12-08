@@ -8,7 +8,7 @@ AssetLoop is a B2B-oriented platform concept for connecting underutilized busine
 
 The three intended utilization paths are **RENT, SELL, and REUSE**.
 
-> **Project status:** The shared Supabase schema is applied and tracked in `supabase/migrations`. Vercel API routes support public marketplace reads, asset listing creation, requirement and request submission, owner request decisions, and owner-controlled rental bookings. Published assets and requester history are shared across devices; requesters retrieve their history with a one-time access key. Owner approval and date-checked rental booking creation are implemented through one-time owner capability keys. Multi-item requirements are implemented with independently matchable items and item-scoped requests. Supplier-level partial fulfilment is implemented with atomic quantity and budget checks. Rate limiting, abuse controls, and the production security review remain outstanding. Authentication is intentionally not part of this product.
+> **Project status:** The shared Supabase schema is applied and tracked in `supabase/migrations`. Vercel API routes support public marketplace reads, asset listing creation, requirement and request submission, owner request decisions, and owner-controlled rental bookings. Published assets are shared across devices; requester-side history is still cached in the originating browser. Owner approval and date-checked rental booking creation are implemented through one-time owner capability keys. Multi-item requirements are implemented with independently matchable items and item-scoped requests. Supplier-level partial fulfilment is implemented with atomic quantity and budget checks. Cross-device requester history, abuse controls, and the production security review remain outstanding. Authentication is intentionally not part of this product.
 
 ---
 
@@ -130,11 +130,9 @@ The shared listing and submission backend is connected. Asset listings persist i
 | Date-range rental availability from concurrent upcoming/active bookings | Implemented through database calculations and SmartMatch refresh |
 | Multi-item requirements and item-scoped requests | Implemented |
 | Partial fulfilment of one item across multiple suppliers | Implemented with per-supplier quantities and atomic aggregate approval checks |
-| Cross-device requester history | Implemented through a one-time requester access key; only its hash is stored |
-| Rate limiting and abuse prevention | Pending |
-| Production security review | Pending |
+| Rate limiting, abuse prevention and production security review | Pending |
 
-Published asset listings are shared across devices. Requirement and request history is stored in the database and can be retrieved across devices using the one-time requester access key shown after requirement creation. Requirements created before requester keys were introduced do not have a key and are not yet recoverable through this inbox. Owner decisions are available through a bearer capability key generated at listing creation. The raw key is shown once and must be saved by the owner; only its SHA-256 hash is stored. Listings created before this capability was added have no owner key and cannot use the owner inbox until a safe recovery flow is designed. Payments, delivery, handover verification, and legal transfer are not implemented. No seeded business inventory or fabricated impact metrics are presented as real.
+Published asset listings are shared across devices. Requirement and request history is stored in the database but is not yet exposed through a cross-device inbox; the current UI retains those records in the originating browser. Owner decisions are available through a bearer capability key generated at listing creation. The raw key is shown once and must be saved by the owner; only its SHA-256 hash is stored. Listings created before this capability was added have no owner key and cannot use the owner inbox until a safe recovery flow is designed. Payments, delivery, handover verification, and legal transfer are not implemented. No seeded business inventory or fabricated impact metrics are presented as real.
 
 The repository includes automated domain tests and a CI workflow that runs linting, tests, and a production build.
 ## Technology Stack
