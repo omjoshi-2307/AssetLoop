@@ -188,6 +188,10 @@ export function RequestsPage() {
         return
       }
     }
+    if (status === 'Approved' && request.status === 'Pending' && listedAsset && listedAsset.path !== 'RENT' && listedAsset.quantity < request.quantity) {
+      setDecisionError(`Only ${listedAsset.quantity} unit(s) remain in this listing. This request was not approved.`)
+      return
+    }
     updateWorkspaceState((current) => {
       const updated = current.requests.map((item) => item.id === request.id ? { ...item, status } : item)
       if (status !== 'Approved' || request.status !== 'Pending') return { ...current, requests: updated }
