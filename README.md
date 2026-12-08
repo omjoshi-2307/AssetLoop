@@ -87,7 +87,7 @@ flowchart TD
 1. A listing is created with category, quantity, condition, location, utilization path, price, and availability dates.
 2. A requester submits one requirement containing one or more items, each with its own category, utilization path, quantity, minimum condition, and optional budget, plus shared dates and location.
 3. SmartMatch filters and ranks listings and explains satisfied constraints and warnings.
-4. The requester submits a request for a selected listing and quantity.
+4. The requester can split an item quantity across multiple supplier listings and submits a quantity-specific request to each supplier.
 5. The request is validated by the server and stored with a pending status.
 6. The listing owner retrieves requests with a one-time owner access key and can approve or decline each request.
 7. An approved RENT request can be converted into a booking through an atomic database operation that rechecks date-overlapping inventory.
@@ -108,7 +108,7 @@ SmartMatch is implemented as a deterministic, explainable requirement-based disc
 
 **Expected result:** eligible listings with clear reasons for their ranking. If no listing satisfies the hard constraints, the system should explain why rather than fabricate a match.
 
-A requirement can contain up to 20 independently matchable items. Each item is evaluated against listings by category, utilization path, condition, quantity, date coverage, location, budget and currency. Requests are submitted against a specific requirement item and listing. Rental availability is recalculated for the exact requested date range using peak concurrent reservations. Partial fulfilment of one item across multiple suppliers remains future work. Current match scoring checks category, minimum condition, quantity, date coverage, location, budget and currency compatibility. Match explanations show satisfied criteria and warnings.
+A requirement can contain up to 20 independently matchable items. Each item is evaluated against listings by category, utilization path, condition, quantity, date coverage, location, budget and currency. Requests are submitted against a specific requirement item and listing. Rental availability is recalculated for the exact requested date range using peak concurrent reservations. Partial fulfilment supports multiple suppliers per item. Each supplier request can cover part of the required quantity; owner approval atomically checks aggregate approved quantity and aggregate approved cost against the item’s remaining demand and budget. Current match scoring checks category, minimum condition, quantity, date coverage, location, budget and currency compatibility. Match explanations show satisfied criteria and warnings.
 
 ## MVP Scope and Status
 
@@ -129,7 +129,7 @@ The shared listing and submission backend is connected. Asset listings persist i
 | Owner booking retrieval and date-constrained status management | Implemented through `/api/bookings` and the Bookings workspace |
 | Date-range rental availability from concurrent upcoming/active bookings | Implemented through database calculations and SmartMatch refresh |
 | Multi-item requirements and item-scoped requests | Implemented |
-| Partial fulfilment of one item across multiple suppliers | Pending |
+| Partial fulfilment of one item across multiple suppliers | Implemented with per-supplier quantities and atomic aggregate approval checks |
 | Rate limiting, abuse prevention and production security review | Pending |
 
 Published asset listings are shared across devices. Requirement and request history is stored in the database but is not yet exposed through a cross-device inbox; the current UI retains those records in the originating browser. Owner decisions are available through a bearer capability key generated at listing creation. The raw key is shown once and must be saved by the owner; only its SHA-256 hash is stored. Listings created before this capability was added have no owner key and cannot use the owner inbox until a safe recovery flow is designed. Payments, delivery, handover verification, and legal transfer are not implemented. No seeded business inventory or fabricated impact metrics are presented as real.
