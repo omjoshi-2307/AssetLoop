@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   cleanString,
+  createOwnerAccessKey,
+  hashOwnerAccessKey,
+  verifyOwnerAccessKey,
   isDate,
   isEmail,
   isPositiveInteger,
@@ -69,4 +72,18 @@ test('string cleaning trims and bounds untrusted input', () => {
   assert.equal(cleanString('  AssetLoop  ', 20), 'AssetLoop')
   assert.equal(cleanString('abcdef', 3), 'abc')
   assert.equal(cleanString(42, 10), '')
+})
+
+test('owner access keys are high-entropy, one-way verifiable capabilities', () => {
+  const first = createOwnerAccessKey()
+  const second = createOwnerAccessKey()
+
+  assert.match(first.token, /^[A-Za-z0-9_-]{43}$/)
+  assert.match(first.hash, /^[a-f0-9]{64}$/)
+  assert.notEqual(first.token, second.token)
+  assert.notEqual(first.hash, first.token)
+  assert.equal(hashOwnerAccessKey(first.token), first.hash)
+  assert.equal(verifyOwnerAccessKey(first.token, first.hash), true)
+  assert.equal(verifyOwnerAccessKey('incorrect-owner-key', first.hash), false)
+  assert.equal(verifyOwnerAccessKey(first.token, 'invalid-hash'), false)
 })
