@@ -17,7 +17,7 @@ async function authorizeOwner(db, req) {
 
   const { data, error } = await db
     .from('asset_listings')
-    .select('id,owner_access_token_hash')
+    .select('id,owner_access_token_hash,path')
     .eq('owner_access_token_hash', hashOwnerAccessKey(token))
     .maybeSingle()
 
@@ -37,7 +37,7 @@ export default async function handler(req, res) {
 
       const { data, error } = await db
         .from('asset_requests')
-        .select('id,asset_id,requirement_id,quantity,start_date,end_date,message,status,created_at,requirements(title,location,requester_name,requester_email,notes)')
+        .select('id,asset_id,requirement_id,quantity,start_date,end_date,message,status,created_at,requirements(title,location,requester_name,requester_email,notes),bookings(id)')
         .eq('asset_id', owner.id)
         .order('created_at', { ascending: false })
         .limit(100)
@@ -53,6 +53,8 @@ export default async function handler(req, res) {
         message: row.message,
         status: row.status[0].toUpperCase() + row.status.slice(1),
         createdAt: row.created_at,
+        bookingId: Array.isArray(row.bookings) ? row.bookings[0]?.id ?? null : row.bookings?.id ?? null,
+        bookingEligible: owner.path === 'RENT',
         requester: row.requirements ? {
           requirementTitle: row.requirements.title,
           location: row.requirements.location,
