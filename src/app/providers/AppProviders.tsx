@@ -8,7 +8,7 @@ interface AppProvidersProps {
 
 /**
  * Top-level application providers wrapper.
- * Wraps shared UI context providers (tooltips, future auth/query providers).
+ * Wraps shared UI context providers and hydrates published asset listings.
  */
 export function AppProviders({ children }: AppProvidersProps) {
   useEffect(() => {
