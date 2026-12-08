@@ -1,11 +1,11 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
-  Activity, ArrowRight, CalendarDays, Check, CircleHelp, Clock3, Filter,
-  Inbox, MapPin, Package, Plus, Search, Sparkles, Tag, Wallet, X,
+  Activity, ArrowRight, CalendarDays, Check, CircleHelp, Clock3,
+  MapPin, Package, Plus, Search, Sparkles, X,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
-  ASSET_CATEGORIES, createId, matchRequirement,
+  ASSET_CATEGORIES, createId, getAvailableQuantity, matchRequirement,
   validateAsset, validateRequirement,
   type AssetCategory, type AssetListing, type AssetRequest, type AssetCondition,
   type Booking, type Requirement, type UtilizationPath,
@@ -23,7 +23,7 @@ function Field({ label, children, error }: { label: string; children: ReactNode;
   return <label className="flex min-w-0 flex-col gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#2b2b2b]">{label}{children}{error ? <span className="text-[11px] font-medium normal-case tracking-normal text-[#0d0d0d]" role="alert">{error}</span> : null}</label>
 }
 function Notice({ children }: { children: ReactNode }) {
-  return <div className="flex gap-3 border border-[#2b2b2b]/20 bg-[#2b2b2b]/[0.035] p-4 text-xs leading-6 text-[#2b2b2b]"><CircleHelp className="mt-1 size-4 shrink-0" aria-hidden="true" /><p>{children}</p></div>
+  return <div className="flex gap-3 border border-[#2b2b2b]/20 bg-[#2b2b2b]/[0.035] p-4 text-xs leading-6 text-[#2b2b2b]"><CircleHelp className="mt-1 size-4 shrink-0" aria-hidden="true" /><div>{children}</div></div>
 }
 function Empty({ title, detail }: { title: string; detail: string }) {
   return <div className="flex min-h-48 flex-col items-center justify-center border-y border-dashed border-[#2b2b2b]/25 px-5 py-10 text-center"><Package className="size-6 text-[#2b2b2b]" /><h3 className="mt-4 text-base font-semibold text-[#0d0d0d]">{title}</h3><p className="mt-2 max-w-md text-xs leading-6 text-[#2b2b2b]">{detail}</p></div>
@@ -173,12 +173,26 @@ export function SmartMatchPage() {
 
 export function RequestsPage() {
   const state = useWorkspaceState()
+  const [decisionError, setDecisionError] = useState('')
   function decide(request: AssetRequest, status: 'Approved' | 'Declined') {
+    setDecisionError('')
+    const listedAsset = state.assets.find((item) => item.id === request.assetId)
+    if (status === 'Approved' && request.status === 'Pending' && !listedAsset) {
+      setDecisionError('This asset listing no longer exists. The request cannot be approved.')
+      return
+    }
+    if (status === 'Approved' && request.status === 'Pending' && listedAsset?.path === 'RENT') {
+      const available = getAvailableQuantity(listedAsset, state.bookings, request.startDate, request.endDate)
+      if (available < request.quantity) {
+        setDecisionError(`Only ${available} unit(s) remain available for these dates. This request was not approved.`)
+        return
+      }
+    }
     updateWorkspaceState((current) => {
       const updated = current.requests.map((item) => item.id === request.id ? { ...item, status } : item)
       if (status !== 'Approved' || request.status !== 'Pending') return { ...current, requests: updated }
       const asset = current.assets.find((item) => item.id === request.assetId)
-      if (!asset) return { ...current, requests: current.requests.map((item) => item.id === request.id ? { ...item, status: 'Declined' } : item) }
+      if (!asset) return current
       const booking: Booking | null = asset.path === 'RENT' ? {
         id: createId(), requestId: request.id, assetId: request.assetId,
         requirementId: request.requirementId, quantity: request.quantity,
@@ -189,6 +203,7 @@ export function RequestsPage() {
     })
   }
   return <div className="space-y-8"><PageHeading eyebrow="AssetLoop / Operations" title="Requests" description="Track resource enquiries from submission to decision. Approving a RENT request creates a booking with the agreed quantity and dates." action={<Link to="/app/smartmatch" className={quietButtonClass}>Create requirement <Sparkles className="size-3.5" /></Link>} />
+    {decisionError ? <p role="alert" className="border border-[#2b2b2b]/25 p-3 text-xs text-[#0d0d0d]">{decisionError}</p> : null}
     {state.requests.length === 0 ? <Empty title="No requests yet" detail="Create a requirement in SmartMatch and send it to a matching listing. Requests created in this browser appear here." /> :
     <div className="divide-y divide-[#2b2b2b]/15 border-y border-[#2b2b2b]/20">{state.requests.map((request) => {
       const asset = state.assets.find((item) => item.id === request.assetId)
@@ -201,10 +216,9 @@ export function RequestsPage() {
 
 export function BookingsPage() {
   const state = useWorkspaceState()
-  const now = today()
   const bookings = state.bookings.map((booking) => ({ ...booking, asset: state.assets.find((asset) => asset.id === booking.assetId) })).sort((a, b) => a.startDate.localeCompare(b.startDate))
   return <div className="space-y-8"><PageHeading eyebrow="AssetLoop / Operations" title="Bookings" description="Review approved rental activity, including reserved quantities, agreed dates and current booking status." /><div className="grid gap-3 sm:grid-cols-3">{[{ label: 'Upcoming', value: bookings.filter((b) => b.status === 'Upcoming').length, icon: CalendarDays }, { label: 'Active', value: bookings.filter((b) => b.status === 'Active').length, icon: Clock3 }, { label: 'Completed', value: bookings.filter((b) => b.status === 'Completed').length, icon: Activity }].map((item) => <div key={item.label} className="border border-[#2b2b2b]/20 p-4"><item.icon className="size-4 text-[#2b2b2b]" /><p className="mt-3 text-2xl font-semibold text-[#0d0d0d]">{item.value}</p><p className="mt-1 text-xs text-[#2b2b2b]">{item.label}</p></div>)}</div>
-    {bookings.length === 0 ? <Empty title="No confirmed bookings" detail="When a RENT request is approved in Requests, its reservation appears here and reduces availability for overlapping dates." /> : <div className="divide-y divide-[#2b2b2b]/15 border-y border-[#2b2b2b]/20">{bookings.map((booking) => <article key={booking.id} className="flex flex-wrap items-center justify-between gap-4 py-5"><div><h2 className="text-sm font-semibold text-[#0d0d0d]">{booking.asset?.title ?? 'Removed asset'}</h2><p className="mt-1 text-xs text-[#2b2b2b]">{booking.quantity} unit(s) · {booking.startDate} – {booking.endDate}</p></div><div className="flex items-center gap-2"><Status>{booking.status}</Status>{booking.status !== 'Completed' && booking.status !== 'Cancelled' ? <button className={quietButtonClass} onClick={() => updateWorkspaceState((current) => ({ ...current, bookings: current.bookings.map((item) => item.id === booking.id ? { ...item, status: booking.endDate < now ? 'Completed' : 'Completed' } : item) }))}>Mark completed</button> : null}</div></article>)}</div>}
+    {bookings.length === 0 ? <Empty title="No confirmed bookings" detail="When a RENT request is approved in Requests, its reservation appears here and reduces availability for overlapping dates." /> : <div className="divide-y divide-[#2b2b2b]/15 border-y border-[#2b2b2b]/20">{bookings.map((booking) => <article key={booking.id} className="flex flex-wrap items-center justify-between gap-4 py-5"><div><h2 className="text-sm font-semibold text-[#0d0d0d]">{booking.asset?.title ?? 'Removed asset'}</h2><p className="mt-1 text-xs text-[#2b2b2b]">{booking.quantity} unit(s) · {booking.startDate} – {booking.endDate}</p></div><div className="flex items-center gap-2"><Status>{booking.status}</Status>{booking.status !== 'Completed' && booking.status !== 'Cancelled' ? <button className={quietButtonClass} onClick={() => updateWorkspaceState((current) => ({ ...current, bookings: current.bookings.map((item) => item.id === booking.id ? { ...item, status: 'Completed' } : item) }))}>Mark completed</button> : null}</div></article>)}</div>}
   </div>
 }
 
