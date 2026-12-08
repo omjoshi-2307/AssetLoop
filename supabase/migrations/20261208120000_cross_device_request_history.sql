@@ -8,8 +8,8 @@ create unique index if not exists requirements_requester_access_token_hash_idx
   on public.requirements (requester_access_token_hash)
   where requester_access_token_hash is not null;
 
-drop function if exists public.create_requirement_with_items(jsonb, jsonb);
-
+-- Add a three-argument overload instead of replacing the existing two-argument RPC.
+-- Older deployed API instances can continue creating requirements during rollout.
 create or replace function public.create_requirement_with_items(
   p_requirement jsonb,
   p_items jsonb,

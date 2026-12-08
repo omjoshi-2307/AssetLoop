@@ -68,14 +68,25 @@ export default async function handler(req, res) {
 
     const requesterAccess = createOwnerAccessKey()
     const db = getDatabase()
-    const { data, error } = await db.rpc('create_requirement_with_items', {
+    let result = await db.rpc('create_requirement_with_items', {
       p_requirement: requirementPayload,
       p_items: items,
       p_requester_access_token_hash: requesterAccess.hash,
     })
+    let requesterAccessKey = requesterAccess.token
 
-    if (error) throw error
-    return sendJson(res, 201, { data, requesterAccessKey: requesterAccess.token })
+    // Keep requirement submission available while the additive requester-history
+    // migration is pending on a deployment. This fallback creates no access key.
+    if (result.error?.code === 'PGRST202') {
+      result = await db.rpc('create_requirement_with_items', {
+        p_requirement: requirementPayload,
+        p_items: items,
+      })
+      requesterAccessKey = null
+    }
+
+    if (result.error) throw result.error
+    return sendJson(res, 201, { data: result.data, requesterAccessKey })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to submit the requirement.'
     const status = message.includes('Request body') || message.includes('JSON') ? 400 : 500

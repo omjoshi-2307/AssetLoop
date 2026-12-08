@@ -209,7 +209,7 @@ export function SmartMatchPage() {
     try {
       const createdResult = await createRequirementRecord(input)
       const created = createdResult.requirement
-      setRequesterAccessKey(createdResult.requesterAccessKey)
+      setRequesterAccessKey(createdResult.requesterAccessKey ?? '')
       const dateMatchedAssets = await fetchSharedAssets(created.startDate, created.endDate)
       const localDrafts = state.assets.filter((asset) => asset.storageScope !== 'shared')
       const matchingAssets = [...dateMatchedAssets, ...localDrafts]
@@ -237,7 +237,9 @@ export function SmartMatchPage() {
       }))
       setRequirement(created)
       setMatches(itemMatches)
-      setNotice('Requirement saved. Each item has been matched independently against published inventory.')
+      setNotice(createdResult.requesterAccessKey
+        ? 'Requirement saved. Each item has been matched independently against published inventory.'
+        : 'Requirement saved, but requester history is not enabled until the database migration is applied. This requirement has no cross-device access key yet.')
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'The requirement could not be saved. Please try again.')
     } finally {

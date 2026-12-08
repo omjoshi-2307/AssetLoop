@@ -3,7 +3,7 @@ import {
   verifyOwnerAccessKey, hashOwnerAccessKey,
 } from './_lib/backend.js'
 
-function requesterToken(req) {
+export function requesterToken(req) {
   const authorization = req.headers?.authorization || req.headers?.Authorization || ''
   const match = /^Bearer ([A-Za-z0-9_-]{40,})$/.exec(authorization)
   return match?.[1] || ''
@@ -80,7 +80,7 @@ export default async function handler(req, res) {
   }
 }
 
-function serializeRequest(row) {
+export function serializeRequest(row) {
   const booking = Array.isArray(row.bookings) ? row.bookings[0] : row.bookings
   return {
     id: row.id,

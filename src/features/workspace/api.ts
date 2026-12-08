@@ -92,10 +92,10 @@ export async function createAssetListing(input: NewAsset): Promise<{ asset: Asse
   }
 }
 
-export async function createRequirementRecord(input: NewRequirement): Promise<{ requirement: Requirement; requesterAccessKey: string }> {
+export async function createRequirementRecord(input: NewRequirement): Promise<{ requirement: Requirement; requesterAccessKey: string | null }> {
   const result = await request<{
     data: Omit<Requirement, 'requesterName' | 'requesterEmail'>
-    requesterAccessKey: string
+    requesterAccessKey?: string | null
   }>('/api/requirements', {
     method: 'POST',
     body: JSON.stringify(input),
@@ -106,7 +106,7 @@ export async function createRequirementRecord(input: NewRequirement): Promise<{ 
       requesterName: input.requesterName,
       requesterEmail: input.requesterEmail,
     },
-    requesterAccessKey: result.requesterAccessKey,
+    requesterAccessKey: result.requesterAccessKey ?? null,
   }
 }
 
