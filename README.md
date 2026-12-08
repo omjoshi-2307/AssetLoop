@@ -8,7 +8,7 @@ AssetLoop is a B2B-oriented platform concept for connecting underutilized busine
 
 The three intended utilization paths are **RENT, SELL, and REUSE**.
 
-> **Project status:** The shared Supabase schema is applied and tracked in `supabase/migrations`. Vercel API routes support public marketplace reads, asset listing creation, requirement and request submission, owner request decisions, and owner-controlled rental bookings. Published assets are shared across devices; requester-side history is still cached in the originating browser. Owner approval and date-checked rental booking creation are implemented through one-time owner capability keys. Multi-item requirements are implemented with independently matchable items and item-scoped requests. Partial fulfilment across suppliers, abuse controls, and the production security review remain outstanding. Authentication is intentionally not part of this product.
+> **Project status:** The shared Supabase schema is applied and tracked in `supabase/migrations`. Vercel API routes support public marketplace reads, asset listing creation, requirement and request submission, owner request decisions, and owner-controlled rental bookings. Published assets are shared across devices; requester-side history is still cached in the originating browser. Owner approval and date-checked rental booking creation are implemented through one-time owner capability keys. Multi-item requirements are implemented with independently matchable items and item-scoped requests. Supplier-level partial fulfilment is implemented with atomic quantity and budget checks. Cross-device requester history, abuse controls, and the production security review remain outstanding. Authentication is intentionally not part of this product.
 
 ---
 
