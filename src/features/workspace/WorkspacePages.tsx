@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
-  ASSET_CATEGORIES, createId, getAvailableQuantity, matchRequirement,
+  ASSET_CATEGORIES, createId, matchRequirement,
   validateAsset, validateRequirement,
   type AssetCategory, type AssetListing, type AssetRequest, type AssetCondition,
   type Booking, type Requirement, type UtilizationPath,
