@@ -30,7 +30,6 @@ function notify(): void {
 }
 
 export function saveWorkspaceState(next: AssetLoopState): void {
-  snapshot = next
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
@@ -38,6 +37,7 @@ export function saveWorkspaceState(next: AssetLoopState): void {
       throw new Error('This browser could not save AssetLoop data. Check available local storage and try again.')
     }
   }
+  snapshot = next
   notify()
 }
 
@@ -47,11 +47,15 @@ export function updateWorkspaceState(updater: (current: AssetLoopState) => Asset
 
 function subscribe(callback: () => void): () => void {
   if (typeof window === 'undefined') return () => undefined
+  const handleStorage = () => {
+    snapshot = readState()
+    callback()
+  }
   window.addEventListener(CHANGE_EVENT, callback)
-  window.addEventListener('storage', callback)
+  window.addEventListener('storage', handleStorage)
   return () => {
     window.removeEventListener(CHANGE_EVENT, callback)
-    window.removeEventListener('storage', callback)
+    window.removeEventListener('storage', handleStorage)
   }
 }
 
