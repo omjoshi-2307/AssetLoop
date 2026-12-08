@@ -8,7 +8,7 @@ AssetLoop is a B2B-oriented platform concept for connecting underutilized busine
 
 The three intended utilization paths are **RENT, SELL, and REUSE**.
 
-> **Project status:** The interactive browser-local MVP is implemented. Asset listings, marketplace filters, structured single-item requirements, deterministic SmartMatch, request decisions, rental bookings, availability calculations, and activity summaries work with records stored in the current browser. This is a functional prototype—not yet a shared multi-business service. Cross-device persistence, trusted owner controls, and the production data layer remain outstanding.
+> **Project status:** The shared Supabase schema is applied and tracked in `supabase/migrations`. Vercel API routes now support public marketplace reads, asset listing creation, requirement submission, and request submission. Published assets are shared across devices; requester and owner workflow history is still cached in the originating browser. Owner approval, booking creation, multi-item requirements, abuse controls, and the production security review remain outstanding. Authentication is intentionally not part of this product.
 
 ---
 
@@ -91,7 +91,7 @@ flowchart TD
 5. The request is approved or declined in the local prototype.
 6. An approved rental creates a booking; approved SELL and REUSE requests reduce the listed quantity.
 
-A match is not a booking. Availability is checked again when a rental request is approved. These domain rules currently run in the browser against browser-local records; database-enforced allocation and trusted owner controls are not yet connected.
+A match is not a booking. SmartMatch runs in the browser against published listings returned by the API, while the server revalidates category, path, condition, quantity, currency, budget and dates before storing a request. Pending requests do not reserve inventory. Owner decisions and booking allocation are not enabled.
 
 ## SmartMatch
 
@@ -116,19 +116,19 @@ The core interaction loop is implemented as a browser-local prototype. Records p
 | Capability | Status |
 | --- | --- |
 | React + TypeScript + Vite foundation and workspace navigation | Implemented |
-| Create and manage asset listings | Implemented locally |
-| Marketplace search and category/path/location filters | Implemented locally |
-| Structured single-category requirement submission | Implemented locally |
-| Deterministic SmartMatch with condition, quantity, date, location and budget fit | Implemented and covered by domain tests |
-| Request submission and local approve/decline decisions | Implemented locally |
-| Rental booking creation and overlapping-date availability | Implemented locally |
-| SELL and REUSE quantity reduction after approval | Implemented locally |
-| Overview and analytics from actual local records | Implemented locally |
+| Supabase PostgreSQL schema with RLS enabled | Applied and tracked in migrations |
+| Server-side Supabase client using a secret key outside browser code | Implemented |
+| Public marketplace listing read with private contact fields excluded | Implemented |
+| Asset listing creation and shared marketplace persistence | Implemented through API |
+| Structured single-category requirement submission | Persisted through API; local history cache |
+| Deterministic SmartMatch with condition, quantity, date, location, budget and currency fit | Implemented and covered by domain tests |
+| Server-side request validation and persistence | Implemented through API |
+| Request inbox and owner approval | Pending owner-control workflow |
+| Booking creation and atomic inventory allocation | Pending |
 | Multi-item requirements and partial fulfilment across suppliers | Pending |
-| Shared database persistence and cross-business discovery | Pending |
-| Trusted owner decision controls and production security review | Pending |
+| Rate limiting, abuse prevention and production security review | Pending |
 
-Local records are not shared across devices or businesses. Request decisions in this prototype do not prove listing ownership or send notifications. Payments, delivery, handover verification, and legal transfer are not implemented. No seeded business inventory or fabricated impact metrics are presented as real.
+Published asset listings are shared across devices. Requirement and request history is stored in the database but is not yet exposed through a cross-device inbox; the current UI retains those records in the originating browser. No owner-only actions are exposed. Payments, delivery, handover verification, and legal transfer are not implemented. No seeded business inventory or fabricated impact metrics are presented as real.
 
 The repository includes automated domain tests and a CI workflow that runs linting, tests, and a production build.
 ## Technology Stack
@@ -142,7 +142,7 @@ The repository includes automated domain tests and a CI workflow that runs linti
 | Routing | React Router 7 |
 | Icons | Lucide React |
 | Data platform | Supabase PostgreSQL |
-| Server-side operations | Vercel Functions (planned) |
+| Server-side operations | Vercel Functions |
 | Deployment target | Vercel |
 
 ## Getting Started
@@ -170,7 +170,7 @@ Vite prints the local development URL in the terminal.
 
 ### Environment
 
-Copy `.env.example` to `.env.local` when connecting the data platform. Only browser-safe project configuration and publishable keys may use `VITE_*` variables. Privileged credentials must remain server-side.
+Copy `.env.example` to `.env.local` for local configuration. The Vercel API routes require `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in the server environment. Set these in Vercel Project Settings → Environment Variables for Preview and Production. The secret key must never use a `VITE_*` name or appear in browser code.\n\n`npm run dev` starts the Vite frontend only; `/api/*` routes require the Vercel Functions runtime (for example, `vercel dev`) or a deployed Vercel environment.
 
 ## Repository Structure
 
@@ -218,4 +218,4 @@ docs/
 
 ---
 
-AssetLoop is an actively developed MVP. The source code is the authority for implemented functionality; product diagrams and planned workflows describe the intended direction.
+AssetLoop is an actively developed MVP. The source code and deployed API are the authority for implemented functionality; diagrams and planned workflows describe the intended direction.
