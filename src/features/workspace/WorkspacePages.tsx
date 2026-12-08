@@ -130,7 +130,7 @@ export function SmartMatchPage() {
   const [matches, setMatches] = useState<ReturnType<typeof matchRequirement>>([])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState('')
-  const [form, setForm] = useState({ title: '', category: 'Computing equipment' as AssetCategory, path: 'RENT' as UtilizationPath, quantity: '1', location: '', budget: '', currency: 'INR', startDate: today(), endDate: today(), notes: '', requesterName: '', requesterEmail: '' })
+  const [form, setForm] = useState({ title: '', category: 'Computing equipment' as AssetCategory, path: 'RENT' as UtilizationPath, quantity: '1', condition: 'Any' as AssetCondition | 'Any', location: '', budget: '', currency: 'INR', startDate: today(), endDate: today(), notes: '', requesterName: '', requesterEmail: '' })
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const input = { ...form, quantity: Number(form.quantity), budget: form.budget.trim() ? Number(form.budget) : null }
@@ -150,10 +150,11 @@ export function SmartMatchPage() {
     updateWorkspaceState((current) => ({ ...current, requests: [request, ...current.requests] }))
     setNotice('Request sent. It is now visible in Requests on this browser.')
   }
-  return <div className="space-y-8"><PageHeading eyebrow="AssetLoop / Intelligence" title="SmartMatch" description="Describe a real resource requirement. AssetLoop evaluates category, quantity, location, budget and date fit, then explains each result." />
+  return <div className="space-y-8"><PageHeading eyebrow="AssetLoop / Intelligence" title="SmartMatch" description="Describe a real resource requirement. AssetLoop evaluates category, condition, quantity, location, budget and date fit, then explains each result." />
     <form onSubmit={submit} className="space-y-5 border border-[#2b2b2b]/20 p-5 sm:p-7"><div><h2 className="text-lg font-semibold text-[#0d0d0d]">Build a requirement</h2><p className="mt-1 text-xs text-[#2b2b2b]">One requirement can be matched against multiple asset listings.</p></div><div className="grid gap-4 sm:grid-cols-2">
       <Field label="Requirement title" error={errors.title}><input className={fieldClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Projector setup for workshop" /></Field>
       <Field label="Category"><select className={fieldClass} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as AssetCategory })}>{ASSET_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select></Field>
+      <Field label="Minimum condition"><select className={fieldClass} value={form.condition} onChange={(e) => setForm({ ...form, condition: e.target.value as AssetCondition | 'Any' })}><option value="Any">Any condition</option><option>New</option><option>Good</option><option>Fair</option></select></Field>
       <Field label="Utilization path"><select className={fieldClass} value={form.path} onChange={(e) => setForm({ ...form, path: e.target.value as UtilizationPath })}><option>RENT</option><option>SELL</option><option>REUSE</option></select></Field>
       <Field label="Quantity required" error={errors.quantity}><input className={fieldClass} type="number" min="1" step="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></Field>
       <Field label="Location" error={errors.location}><input className={fieldClass} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="City or service area" /></Field>
