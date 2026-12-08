@@ -1,6 +1,6 @@
 import {
   getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString,
-  verifyOwnerAccessKey,
+  verifyOwnerAccessKey, hashOwnerAccessKey,
 } from './_lib/backend.js'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -11,14 +11,14 @@ function ownerToken(req) {
   return match?.[1] || ''
 }
 
-async function authorizeOwner(db, req, assetId) {
+async function authorizeOwner(db, req) {
   const token = ownerToken(req)
-  if (!token || !UUID_PATTERN.test(assetId || '')) return null
+  if (!token) return null
 
   const { data, error } = await db
     .from('asset_listings')
     .select('id,owner_access_token_hash')
-    .eq('id', assetId)
+    .eq('owner_access_token_hash', hashOwnerAccessKey(token))
     .maybeSingle()
 
   if (error) throw error
@@ -32,9 +32,7 @@ export default async function handler(req, res) {
     const db = getDatabase()
 
     if (req.method === 'GET') {
-      const url = new URL(req.url, 'https://assetloop.invalid')
-      const assetId = cleanString(url.searchParams.get('assetId'), 64)
-      const owner = await authorizeOwner(db, req, assetId)
+      const owner = await authorizeOwner(db, req)
       if (!owner) return sendJson(res, 401, { error: 'A valid owner access key is required.' })
 
       const { data, error } = await db
@@ -68,7 +66,6 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST'])
 
     const body = readJsonBody(req)
-    const assetId = cleanString(body.assetId, 64)
     const requestId = cleanString(body.requestId, 64)
     const decision = cleanString(body.decision, 16)
 
@@ -76,7 +73,7 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { error: 'A valid request ID and decision are required.' })
     }
 
-    const owner = await authorizeOwner(db, req, assetId)
+    const owner = await authorizeOwner(db, req)
     if (!owner) return sendJson(res, 401, { error: 'A valid owner access key is required.' })
 
     const nextStatus = decision === 'approve' ? 'approved' : 'declined'
