@@ -90,6 +90,21 @@ test('SmartMatch ranks a listing that satisfies the full requirement', () => {
   assert.ok(results[0].reasons.includes('Quantity available'))
 })
 
+test('SmartMatch keeps a supplier with partial stock eligible', () => {
+  const partialSupplier = { ...asset, quantity: 4, availableQuantity: 4 }
+  const largerRequirement = { ...requirement, quantity: 10, budget: null }
+  const results = matchRequirement(largerRequirement, {
+    assets: [partialSupplier],
+    requirements: [largerRequirement],
+    requests: [],
+    bookings: [],
+  })
+
+  assert.equal(results.length, 1)
+  assert.equal(results[0].availableQuantity, 4)
+  assert.ok(results[0].warnings.includes('Only 4 of 10 requested units available'))
+})
+
 test('multi-item requirements can be matched independently by category and quantity', () => {
   const projector = { ...asset, id: 'asset-projector', category: 'Audio-visual equipment', title: 'HD projector' }
   const laptop = { ...asset, id: 'asset-laptop', category: 'Computing equipment', title: 'Business laptop' }
