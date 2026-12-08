@@ -137,6 +137,7 @@ export function SmartMatchPage() {
   const state = useWorkspaceState()
   const [requirement, setRequirement] = useState<Requirement | null>(null)
   const [matches, setMatches] = useState<Array<{ item: RequirementItem; matches: ReturnType<typeof matchRequirement> }>>([])
+  const [allocationQuantities, setAllocationQuantities] = useState<Record<string, string>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -241,7 +242,7 @@ export function SmartMatchPage() {
     }
   }
 
-  async function sendRequest(match: (typeof matches)[number]['matches'][number], item: RequirementItem) {
+  async function sendRequest(match: (typeof matches)[number]['matches'][number], item: RequirementItem, requestQuantity: number) {
     if (!requirement) return
     const alreadySent = state.requests.some((request) =>
       request.requirementId === requirement.id &&
@@ -257,8 +258,14 @@ export function SmartMatchPage() {
       setNotice('This is a browser-local draft. Only published shared listings can receive a backend request.')
       return
     }
-    if (match.availableQuantity < item.quantity) {
-      setNotice('This listing does not have enough available quantity for this item.')
+    const alreadyRequested = state.requests
+      .filter((request) => request.requirementId === requirement.id && request.requirementItemId === item.id &&
+        request.status !== 'Cancelled' && request.status !== 'Declined')
+      .reduce((total, request) => total + request.quantity, 0)
+    const remainingQuantity = Math.max(0, item.quantity - alreadyRequested)
+    if (!Number.isSafeInteger(requestQuantity) || requestQuantity < 1 ||
+        requestQuantity > match.availableQuantity || requestQuantity > remainingQuantity) {
+      setNotice('Choose a whole-number quantity within this listing’s availability and the item’s remaining demand.')
       return
     }
     try {
@@ -266,13 +273,13 @@ export function SmartMatchPage() {
         assetId: match.asset.id,
         requirementId: requirement.id,
         requirementItemId: item.id,
-        quantity: item.quantity,
+        quantity: requestQuantity,
         startDate: requirement.startDate,
         endDate: requirement.endDate,
         message: requirement.notes,
       })
       updateWorkspaceState((current) => ({ ...current, requests: [request, ...current.requests] }))
-      setNotice(`Request for “${item.label}” submitted and saved. It remains pending until the owner responds.`)
+      setNotice(`${requestQuantity} unit(s) requested for “${item.label}”. The supplier must approve the allocation before it counts as confirmed.`)
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'The request could not be submitted. Please try again.')
     }
@@ -314,12 +321,12 @@ export function SmartMatchPage() {
     {requirement ? <section className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#2b2b2b]">Matching results</p><h2 className="mt-1 text-xl font-semibold text-[#0d0d0d]">Supply matched to each required item</h2><p className="mt-1 text-xs text-[#2b2b2b]">Each item is evaluated separately. A listing match is not a booking or a guarantee of fulfilment.</p></div><button className={quietButtonClass} onClick={() => { setRequirement(null); setMatches([]); setNotice('') }}>New requirement</button></div>
       {matches.map((group) => <section key={group.item.id} className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2"><div><h3 className="text-sm font-semibold text-[#0d0d0d]">{group.item.label}</h3><p className="mt-1 text-xs text-[#2b2b2b]">{group.item.category} · {group.item.path} · {group.item.quantity} required</p></div><Status>{`${group.matches.length} ${group.matches.length === 1 ? 'match' : 'matches'}`}</Status></div>
+        <div className="flex flex-wrap items-end justify-between gap-2"><div><h3 className="text-sm font-semibold text-[#0d0d0d]">{group.item.label}</h3><p className="mt-1 text-xs text-[#2b2b2b]">{group.item.category} · {group.item.path} · {group.item.quantity} required</p><p className="mt-1 text-[11px] text-[#2b2b2b]">{state.requests.filter((request) => request.requirementId === requirement.id && request.requirementItemId === group.item.id && request.status !== 'Cancelled' && request.status !== 'Declined').reduce((total, request) => total + request.quantity, 0)} unit(s) requested from suppliers in this browser; approvals determine confirmed fulfilment.</p></div><Status>{`${group.matches.length} ${group.matches.length === 1 ? 'match' : 'matches'}`}</Status></div>
         {group.matches.length === 0 ? <Empty title="No available matches for this item" detail="Try adjusting this item's quantity, condition, budget or utilization path." /> :
         <div className="space-y-3">{group.matches.map((match) => <article key={match.asset.id} className="border border-[#2b2b2b]/20 p-5">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="text-base font-semibold text-[#0d0d0d]">{match.asset.title}</h4><p className="mt-1 text-xs text-[#2b2b2b]">{match.asset.category} · {match.asset.location} · {formatMoney(match.asset.price, match.asset.currency)} / unit</p></div><div className="text-right"><p className="text-xl font-semibold text-[#0d0d0d]">{match.score}<span className="text-xs font-normal">/100</span></p><p className="text-[10px] uppercase text-[#2b2b2b]">Fit score</p></div></div>
           <div className="mt-4 grid gap-2 sm:grid-cols-2"><div><p className="text-[10px] font-semibold uppercase text-[#2b2b2b]">Satisfied</p>{match.reasons.map((reason) => <p key={reason} className="mt-1 flex items-center gap-2 text-xs"><Check className="size-3" />{reason}</p>)}</div><div><p className="text-[10px] font-semibold uppercase text-[#2b2b2b]">Needs review</p>{match.warnings.length ? match.warnings.map((warning) => <p key={warning} className="mt-1 text-xs text-[#2b2b2b]">• {warning}</p>) : <p className="mt-1 text-xs">No fit warnings.</p>}</div></div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#2b2b2b]/15 pt-3"><p className="text-xs text-[#2b2b2b]">{match.availableQuantity} units available for selected dates</p><button className={buttonClass} disabled={state.requests.some((request) => request.requirementId === requirement.id && request.requirementItemId === group.item.id && request.assetId === match.asset.id && request.status !== 'Cancelled')} onClick={() => sendRequest(match, group.item)}>{state.requests.some((request) => request.requirementId === requirement.id && request.requirementItemId === group.item.id && request.assetId === match.asset.id && request.status !== 'Cancelled') ? 'Request submitted' : 'Send request'} <ArrowRight className="size-3.5" /></button></div>
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-[#2b2b2b]/15 pt-3"><div className="space-y-2"><p className="text-xs text-[#2b2b2b]">{match.availableQuantity} units available for selected dates</p><Field label="Request quantity"><input className={fieldClass + ' w-28'} type="number" min="1" max={Math.min(match.availableQuantity, Math.max(0, group.item.quantity - state.requests.filter((request) => request.requirementId === requirement.id && request.requirementItemId === group.item.id && request.status !== 'Cancelled' && request.status !== 'Declined').reduce((total, request) => total + request.quantity, 0)))} step="1" value={allocationQuantities[`${group.item.id}:${match.asset.id}`] ?? String(Math.min(match.availableQuantity, Math.max(0, group.item.quantity - state.requests.filter((request) => request.requirementId === requirement.id && request.requirementItemId === group.item.id && request.status !== 'Cancelled' && request.status !== 'Declined').reduce((total, request) => total + request.quantity, 0))))} onChange={(event) => setAllocationQuantities((current) => ({ ...current, [`${group.item.id}:${match.asset.id}`]: event.target.value }))} /></Field></div><button className={buttonClass} disabled={state.requests.some((request) => request.requirementId === requirement.id && request.requirementItemId === group.item.id && request.assetId === match.asset.id && request.status !== 'Cancelled') || group.item.quantity <= state.requests.filter((request) => request.requirementId === requirement.id && request.requirementItemId === group.item.id && request.status !== 'Cancelled' && request.status !== 'Declined').reduce((total, request) => total + request.quantity, 0)} onClick={() => sendRequest(match, group.item, Number(allocationQuantities[`${group.item.id}:${match.asset.id}`] ?? Math.min(match.availableQuantity, Math.max(0, group.item.quantity - state.requests.filter((request) => request.requirementId === requirement.id && request.requirementItemId === group.item.id && request.status !== 'Cancelled' && request.status !== 'Declined').reduce((total, request) => total + request.quantity, 0)))))}>{state.requests.some((request) => request.requirementId === requirement.id && request.requirementItemId === group.item.id && request.assetId === match.asset.id && request.status !== 'Cancelled') ? 'Request submitted' : 'Send request'} <ArrowRight className="size-3.5" /></button></div>
         </article>)}</div>}
       </section>)}
     </section> : <Notice>SmartMatch evaluates each item in your requirement against published marketplace listings. Requests are submitted separately for each selected item and listing.</Notice>}
@@ -351,8 +358,8 @@ export function RequestsPage() {
     if (!ownerKey || decisionBusy) return
     setDecisionBusy(requestId)
     try {
-      const updated = await decideOwnerRequest(ownerKey, requestId, decision)
-      setOwnerRequests((current) => current.map((item) => item.id === requestId ? { ...item, status: updated.status } : item))
+      await decideOwnerRequest(ownerKey, requestId, decision)
+      setOwnerRequests(await fetchOwnerRequests(ownerKey))
       setOwnerNotice(`Request ${decision === 'approve' ? 'approved' : 'declined'}.`)
     } catch (error) {
       setOwnerNotice(error instanceof Error ? error.message : 'The decision could not be saved.')
@@ -374,8 +381,8 @@ export function RequestsPage() {
       <div><h2 className="text-base font-semibold text-[#0d0d0d]">Owner inbox</h2><p className="mt-1 text-xs leading-5 text-[#2b2b2b]">Enter the one-time owner access key shown when you published your listing. No account or login is required.</p></div>
       <form onSubmit={loadOwnerInbox} className="flex flex-col gap-2 sm:flex-row"><input className={fieldClass} type="password" autoComplete="off" value={ownerKey} onChange={(event) => setOwnerKey(event.target.value)} placeholder="Owner access key" aria-label="Owner access key" /><button className={buttonClass} disabled={loadingOwnerInbox || !ownerKey.trim()}>{loadingOwnerInbox ? 'Loading…' : 'Open owner inbox'}</button></form>
       {ownerNotice ? <p role="status" className="text-xs text-[#0d0d0d]">{ownerNotice}</p> : null}
-      {ownerRequests.length ? <div className="divide-y divide-[#2b2b2b]/15 border-y border-[#2b2b2b]/20">{ownerRequests.map((request) => <article key={request.id} className="space-y-3 py-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#0d0d0d]">{request.requester?.requirementTitle ?? 'Requirement request'}{request.requester?.itemLabel ? ` · ${request.requester.itemLabel}` : ''}</h3><p className="mt-1 text-xs text-[#2b2b2b]">{request.requester?.name ?? 'Requester'} · {request.requester?.email ?? 'Contact unavailable'} · {request.quantity} unit(s)</p></div><Status>{request.status}</Status></div><p className="text-xs text-[#2b2b2b]">{request.startDate} – {request.endDate} · {request.requester?.location ?? 'Location not supplied'}</p>{request.message ? <p className="text-xs text-[#2b2b2b]">{request.message}</p> : null}
-        {request.status === 'Pending' ? <div className="flex flex-wrap gap-2"><button className={buttonClass} disabled={!!decisionBusy} onClick={() => decide(request.id, 'approve')}>{decisionBusy === request.id ? 'Saving…' : 'Approve request'}</button><button className={quietButtonClass} disabled={!!decisionBusy} onClick={() => decide(request.id, 'decline')}>Decline</button></div> : null}
+      {ownerRequests.length ? <div className="divide-y divide-[#2b2b2b]/15 border-y border-[#2b2b2b]/20">{ownerRequests.map((request) => <article key={request.id} className="space-y-3 py-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#0d0d0d]">{request.requester?.requirementTitle ?? 'Requirement request'}{request.requester?.itemLabel ? ` · ${request.requester.itemLabel}` : ''}</h3><p className="mt-1 text-xs text-[#2b2b2b]">{request.requester?.name ?? 'Requester'} · {request.requester?.email ?? 'Contact unavailable'} · {request.quantity} unit(s) offered</p><p className="mt-1 text-[11px] text-[#2b2b2b]">Item progress: {request.approvedQuantity} / {request.requiredQuantity} approved · {request.remainingQuantity} remaining</p></div><Status>{request.status}</Status></div><p className="text-xs text-[#2b2b2b]">{request.startDate} – {request.endDate} · {request.requester?.location ?? 'Location not supplied'}</p>{request.message ? <p className="text-xs text-[#2b2b2b]">{request.message}</p> : null}
+        {request.status === 'Pending' ? <div className="flex flex-wrap gap-2"><button className={buttonClass} disabled={!!decisionBusy || request.quantity > request.remainingQuantity} onClick={() => decide(request.id, 'approve')}>{decisionBusy === request.id ? 'Saving…' : 'Approve request'}</button><button className={quietButtonClass} disabled={!!decisionBusy} onClick={() => decide(request.id, 'decline')}>Decline</button></div> : null}
         {request.status === 'Approved' && request.bookingEligible && !request.bookingId ? <button className={buttonClass} disabled={!!bookingBusy} onClick={() => createBooking(request.id)}>{bookingBusy === request.id ? 'Creating booking…' : 'Create booking'}</button> : null}
         {request.bookingId ? <p className="text-xs font-semibold text-[#0d0d0d]">Booking created · <Link className="underline" to="/app/bookings">Manage booking</Link></p> : null}
         {request.status === 'Approved' && !request.bookingEligible ? <p className="text-xs text-[#2b2b2b]">This is a {request.bookingEligible ? 'rental' : 'non-rental'} enquiry; a rental booking is not applicable.</p> : null}
