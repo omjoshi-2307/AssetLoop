@@ -1,13 +1,13 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   Activity, ArrowRight, CalendarDays, Check, CircleHelp, Clock3,
-  MapPin, Package, Plus, Search, Sparkles,
+  MapPin, Package, Plus, Search, Sparkles, Trash2,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
   ASSET_CATEGORIES, matchRequirement,
   validateAsset, validateRequirement,
-  type AssetCategory, type AssetCondition, type Requirement, type UtilizationPath,
+  type AssetCategory, type AssetCondition, type Requirement, type RequirementItem, type UtilizationPath,
 } from './domain'
 import { updateWorkspaceState, useWorkspaceState } from './store'
 import { fetchSharedAssets, createAssetListing, createRequirementRecord, createAssetRequest, fetchOwnerRequests, decideOwnerRequest, createOwnerBooking, fetchOwnerBookings, updateOwnerBooking, type OwnerRequest, type OwnerBooking } from './api'
@@ -136,23 +136,76 @@ export function MarketplacePage() {
 export function SmartMatchPage() {
   const state = useWorkspaceState()
   const [requirement, setRequirement] = useState<Requirement | null>(null)
-  const [matches, setMatches] = useState<ReturnType<typeof matchRequirement>>([])
+  const [matches, setMatches] = useState<Array<{ item: RequirementItem; matches: ReturnType<typeof matchRequirement> }>>([])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [form, setForm] = useState({ title: '', category: 'Computing equipment' as AssetCategory, path: 'RENT' as UtilizationPath, quantity: '1', condition: 'Any' as AssetCondition | 'Any', location: '', budget: '', currency: 'INR', startDate: today(), endDate: today(), notes: '', requesterName: '', requesterEmail: '' })
+  const [form, setForm] = useState({
+    title: '', location: '', startDate: today(), endDate: today(), notes: '',
+    requesterName: '', requesterEmail: '',
+    items: [{ label: 'Primary item', category: 'Computing equipment' as AssetCategory, path: 'RENT' as UtilizationPath, quantity: '1', condition: 'Any' as AssetCondition | 'Any', budget: '', currency: 'INR' }],
+  })
+
+  function updateItem(index: number, updates: Partial<typeof form.items[number]>) {
+    setForm((current) => ({
+      ...current,
+      items: current.items.map((item, itemIndex) => itemIndex === index ? { ...item, ...updates } : item),
+    }))
+  }
+
+  function addItem() {
+    if (form.items.length >= 20) return
+    setForm((current) => ({
+      ...current,
+      items: [...current.items, {
+        label: '', category: 'Computing equipment', path: 'RENT',
+        quantity: '1', condition: 'Any', budget: '', currency: 'INR',
+      }],
+    }))
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const input = { ...form, quantity: Number(form.quantity), budget: form.budget.trim() ? Number(form.budget) : null }
+    const first = form.items[0]
+    const items = form.items.map((item) => ({
+      label: item.label.trim(),
+      category: item.category,
+      path: item.path,
+      quantity: Number(item.quantity),
+      condition: item.condition,
+      budget: item.budget.trim() ? Number(item.budget) : null,
+      currency: item.currency,
+    }))
+    const input = {
+      title: form.title.trim(),
+      category: first.category,
+      path: first.path,
+      quantity: Number(first.quantity),
+      condition: first.condition,
+      location: form.location.trim(),
+      budget: first.budget.trim() ? Number(first.budget) : null,
+      currency: first.currency,
+      startDate: form.startDate,
+      endDate: form.endDate,
+      notes: form.notes.trim(),
+      requesterName: form.requesterName.trim(),
+      requesterEmail: form.requesterEmail.trim(),
+      items,
+    }
     const validation = validateRequirement(input)
-    setErrors(validation.errors)
-    if (!validation.valid || submitting) return
+    const itemError = items.length < 1 || items.length > 20
+      ? 'Add between 1 and 20 items.'
+      : items.some((item) => item.label.length < 2 || !Number.isSafeInteger(item.quantity) || item.quantity < 1 ||
+          (item.budget !== null && (!Number.isFinite(item.budget) || item.budget < 0)))
+        ? 'Each item needs a name, a whole-number quantity and a valid optional budget.'
+        : ''
+    const nextErrors = { ...validation.errors, ...(itemError ? { items: itemError } : {}) }
+    setErrors(nextErrors)
+    if (!validation.valid || itemError || submitting) return
+
     setSubmitting(true)
     try {
-      const created = await createRequirementRecord({
-        ...input, title: input.title.trim(), location: input.location.trim(),
-        requesterName: input.requesterName.trim(), requesterEmail: input.requesterEmail.trim(),
-      })
+      const created = await createRequirementRecord(input)
       const dateMatchedAssets = await fetchSharedAssets(created.startDate, created.endDate)
       const localDrafts = state.assets.filter((asset) => asset.storageScope !== 'shared')
       const matchingAssets = [...dateMatchedAssets, ...localDrafts]
@@ -161,54 +214,115 @@ export function SmartMatchPage() {
         requirements: [created, ...current.requirements],
         assets: [...dateMatchedAssets, ...current.assets.filter((asset) => asset.storageScope !== 'shared')],
       }))
-      setRequirement(created)
-      setMatches(matchRequirement(created, {
-        ...state,
-        requirements: [created, ...state.requirements],
-        assets: matchingAssets,
+      const itemMatches = (created.items || []).map((item) => ({
+        item,
+        matches: matchRequirement({
+          ...created,
+          id: created.id,
+          category: item.category,
+          path: item.path,
+          quantity: item.quantity,
+          condition: item.condition,
+          budget: item.budget,
+          currency: item.currency,
+        }, {
+          ...state,
+          requirements: [created, ...state.requirements],
+          assets: matchingAssets,
+        }),
       }))
-      setNotice('Requirement saved. Availability has been checked for the exact dates you selected.')
+      setRequirement(created)
+      setMatches(itemMatches)
+      setNotice('Requirement saved. Each item has been matched independently against published inventory.')
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'The requirement could not be saved. Please try again.')
-    } finally { setSubmitting(false) }
+    } finally {
+      setSubmitting(false)
+    }
   }
-  async function sendRequest(match: (typeof matches)[number]) {
+
+  async function sendRequest(match: (typeof matches)[number]['matches'][number], item: RequirementItem) {
     if (!requirement) return
-    const alreadySent = state.requests.some((request) => request.requirementId === requirement.id && request.assetId === match.asset.id && request.status !== 'Cancelled')
-    if (alreadySent) { setNotice('A request for this listing has already been submitted for this requirement.'); return }
-    if (match.asset.storageScope !== 'shared') { setNotice('This is a browser-local draft. Only published shared listings can receive a backend request.'); return }
-    if (match.availableQuantity < requirement.quantity) { setNotice('This listing does not have enough available quantity for the full requirement.'); return }
+    const alreadySent = state.requests.some((request) =>
+      request.requirementId === requirement.id &&
+      request.requirementItemId === item.id &&
+      request.assetId === match.asset.id &&
+      request.status !== 'Cancelled'
+    )
+    if (alreadySent) {
+      setNotice('A request for this item and listing has already been submitted.')
+      return
+    }
+    if (match.asset.storageScope !== 'shared') {
+      setNotice('This is a browser-local draft. Only published shared listings can receive a backend request.')
+      return
+    }
+    if (match.availableQuantity < item.quantity) {
+      setNotice('This listing does not have enough available quantity for this item.')
+      return
+    }
     try {
       const request = await createAssetRequest({
-        assetId: match.asset.id, requirementId: requirement.id,
-        quantity: requirement.quantity, startDate: requirement.startDate,
-        endDate: requirement.endDate, message: requirement.notes,
+        assetId: match.asset.id,
+        requirementId: requirement.id,
+        requirementItemId: item.id,
+        quantity: item.quantity,
+        startDate: requirement.startDate,
+        endDate: requirement.endDate,
+        message: requirement.notes,
       })
       updateWorkspaceState((current) => ({ ...current, requests: [request, ...current.requests] }))
-      setNotice('Request submitted and saved in the shared database. It remains pending; no booking is created at this stage.')
+      setNotice(`Request for “${item.label}” submitted and saved. It remains pending until the owner responds.`)
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'The request could not be submitted. Please try again.')
     }
   }
-  return <div className="space-y-8"><PageHeading eyebrow="AssetLoop / Intelligence" title="SmartMatch" description="Describe a real resource requirement. AssetLoop evaluates category, condition, quantity, location, budget and date fit, then explains each result." />
-    <form onSubmit={submit} className="space-y-5 border border-[#2b2b2b]/20 p-5 sm:p-7"><div><h2 className="text-lg font-semibold text-[#0d0d0d]">Build a requirement</h2><p className="mt-1 text-xs text-[#2b2b2b]">One requirement can be matched against multiple asset listings.</p></div><div className="grid gap-4 sm:grid-cols-2">
-      <Field label="Requirement title" error={errors.title}><input className={fieldClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Projector setup for workshop" /></Field>
-      <Field label="Category"><select className={fieldClass} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as AssetCategory })}>{ASSET_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select></Field>
-      <Field label="Minimum condition"><select className={fieldClass} value={form.condition} onChange={(e) => setForm({ ...form, condition: e.target.value as AssetCondition | 'Any' })}><option value="Any">Any condition</option><option>New</option><option>Good</option><option>Fair</option></select></Field>
-      <Field label="Utilization path"><select className={fieldClass} value={form.path} onChange={(e) => setForm({ ...form, path: e.target.value as UtilizationPath })}><option>RENT</option><option>SELL</option><option>REUSE</option></select></Field>
-      <Field label="Quantity required" error={errors.quantity}><input className={fieldClass} type="number" min="1" step="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></Field>
-      <Field label="Location" error={errors.location}><input className={fieldClass} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="City or service area" /></Field>
-      <Field label="Maximum budget (INR)" error={errors.budget}><input className={fieldClass} type="number" min="0" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })} placeholder="Optional" /></Field>
-      <Field label="Start date"><input className={fieldClass} type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></Field>
-      <Field label="End date" error={errors.endDate}><input className={fieldClass} type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} /></Field>
-      <Field label="Contact name" error={errors.requesterName}><input className={fieldClass} value={form.requesterName} onChange={(e) => setForm({ ...form, requesterName: e.target.value })} /></Field>
-      <Field label="Contact email" error={errors.requesterEmail}><input className={fieldClass} type="email" value={form.requesterEmail} onChange={(e) => setForm({ ...form, requesterEmail: e.target.value })} /></Field>
-      <div className="sm:col-span-2"><Field label="Additional specifications"><textarea className="min-h-20 w-full border border-[#2b2b2b]/25 bg-white p-3 text-xs" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Brand, model, dimensions, included accessories or other constraints." /></Field></div>
-    </div><button className={buttonClass} type="submit" disabled={submitting}><Sparkles className="size-4" /> {submitting ? 'Saving requirement…' : 'Find matching assets'}</button></form>
+
+  return <div className="space-y-8">
+    <PageHeading eyebrow="AssetLoop / Intelligence" title="SmartMatch" description="Describe everything your business needs in one request. AssetLoop evaluates each item independently and explains the available supply." />
+    <form onSubmit={submit} className="space-y-5 border border-[#2b2b2b]/20 p-5 sm:p-7">
+      <div><h2 className="text-lg font-semibold text-[#0d0d0d]">Build a requirement</h2><p className="mt-1 text-xs text-[#2b2b2b]">Add multiple asset types with their own quantities, utilization paths and constraints.</p></div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Requirement title" error={errors.title}><input className={fieldClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Equipment for a two-day workshop" /></Field>
+        <Field label="Required location" error={errors.location}><input className={fieldClass} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="City or service area" /></Field>
+        <Field label="Start date"><input className={fieldClass} type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></Field>
+        <Field label="End date" error={errors.endDate}><input className={fieldClass} type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} /></Field>
+        <Field label="Contact name" error={errors.requesterName}><input className={fieldClass} value={form.requesterName} onChange={(e) => setForm({ ...form, requesterName: e.target.value })} /></Field>
+        <Field label="Contact email" error={errors.requesterEmail}><input className={fieldClass} type="email" value={form.requesterEmail} onChange={(e) => setForm({ ...form, requesterEmail: e.target.value })} /></Field>
+        <div className="sm:col-span-2"><Field label="Additional specifications"><textarea className="min-h-20 w-full border border-[#2b2b2b]/25 bg-white p-3 text-xs" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Shared delivery, compatibility or handover constraints." /></Field></div>
+      </div>
+
+      <section className="space-y-4 border-t border-[#2b2b2b]/15 pt-5">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#0d0d0d]">Required items</h3><p className="mt-1 text-xs text-[#2b2b2b]">{form.items.length} of 20 items</p></div><button type="button" className={quietButtonClass} onClick={addItem} disabled={form.items.length >= 20}><Plus className="size-3.5" /> Add item</button></div>
+        {form.items.map((item, index) => <article key={index} className="space-y-3 border border-[#2b2b2b]/20 p-4">
+          <div className="flex items-center justify-between gap-3"><h4 className="text-xs font-semibold text-[#0d0d0d]">Item {index + 1}</h4><button type="button" className={quietButtonClass} onClick={() => setForm((current) => ({ ...current, items: current.items.filter((_, itemIndex) => itemIndex !== index) }))} disabled={form.items.length === 1}><Trash2 className="size-3.5" /> Remove</button></div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="Item name"><input className={fieldClass} value={item.label} onChange={(e) => updateItem(index, { label: e.target.value })} placeholder="e.g. Projector" /></Field>
+            <Field label="Category"><select className={fieldClass} value={item.category} onChange={(e) => updateItem(index, { category: e.target.value as AssetCategory })}>{ASSET_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></Field>
+            <Field label="Utilization path"><select className={fieldClass} value={item.path} onChange={(e) => updateItem(index, { path: e.target.value as UtilizationPath })}><option>RENT</option><option>SELL</option><option>REUSE</option></select></Field>
+            <Field label="Quantity required"><input className={fieldClass} type="number" min="1" step="1" value={item.quantity} onChange={(e) => updateItem(index, { quantity: e.target.value })} /></Field>
+            <Field label="Minimum condition"><select className={fieldClass} value={item.condition} onChange={(e) => updateItem(index, { condition: e.target.value as AssetCondition | 'Any' })}><option>Any</option><option>New</option><option>Good</option><option>Fair</option><option>Needs repair</option></select></Field>
+            <Field label="Maximum budget (INR)"><input className={fieldClass} type="number" min="0" step="1" value={item.budget} onChange={(e) => updateItem(index, { budget: e.target.value })} placeholder="Optional" /></Field>
+          </div>
+        </article>)}
+        {errors.items ? <p className="text-xs text-[#0d0d0d]" role="alert">{errors.items}</p> : null}
+      </section>
+      <button className={buttonClass} type="submit" disabled={submitting}><Sparkles className="size-4" /> {submitting ? 'Saving requirement…' : 'Find matching assets'}</button>
+    </form>
+
     {notice ? <p role="status" className="border border-[#2b2b2b]/20 p-3 text-xs text-[#0d0d0d]">{notice}</p> : null}
-    {requirement ? <section className="space-y-4"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#2b2b2b]">Matching results</p><h2 className="mt-1 text-xl font-semibold text-[#0d0d0d]">{matches.length} eligible listing{matches.length === 1 ? '' : 's'} with available stock</h2><p className="mt-1 text-xs text-[#2b2b2b]">Sorted by constraint fit. A match score is a deterministic fit indicator, not a guarantee.</p></div><button className={quietButtonClass} onClick={() => { setRequirement(null); setMatches([]); setNotice('') }}>New requirement</button></div>
-      {matches.length === 0 ? <Empty title="No available matches yet" detail="No current listing has stock for the selected dates and utilization path. Try adjusting the quantity, location or dates." /> :
-      <div className="space-y-3">{matches.map((match) => <article key={match.asset.id} className="border border-[#2b2b2b]/20 p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-semibold text-[#0d0d0d]">{match.asset.title}</h3><p className="mt-1 text-xs text-[#2b2b2b]">{match.asset.category} · {match.asset.location} · {formatMoney(match.asset.price, match.asset.currency)} / unit</p></div><div className="text-right"><p className="text-xl font-semibold text-[#0d0d0d]">{match.score}<span className="text-xs font-normal">/100</span></p><p className="text-[10px] uppercase text-[#2b2b2b]">Fit score</p></div></div><div className="mt-4 grid gap-2 sm:grid-cols-2"><div><p className="text-[10px] font-semibold uppercase text-[#2b2b2b]">Satisfied</p>{match.reasons.map((reason) => <p key={reason} className="mt-1 flex items-center gap-2 text-xs"><Check className="size-3" />{reason}</p>)}</div><div><p className="text-[10px] font-semibold uppercase text-[#2b2b2b]">Needs review</p>{match.warnings.length ? match.warnings.map((warning) => <p key={warning} className="mt-1 text-xs text-[#2b2b2b]">• {warning}</p>) : <p className="mt-1 text-xs">No fit warnings.</p>}</div></div><div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#2b2b2b]/15 pt-3"><p className="text-xs text-[#2b2b2b]">{match.availableQuantity} units available for selected dates</p><button className={buttonClass} disabled={state.requests.some((request) => request.requirementId === requirement.id && request.assetId === match.asset.id && request.status !== 'Cancelled')} onClick={() => sendRequest(match)}>{state.requests.some((request) => request.requirementId === requirement.id && request.assetId === match.asset.id && request.status !== 'Cancelled') ? 'Request submitted' : 'Send request'} <ArrowRight className="size-3.5" /></button></div></article>)}</div>}</section> : <Notice>SmartMatch evaluates published marketplace listings. Requirements and submitted requests are saved in the shared database.</Notice>}
+    {requirement ? <section className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#2b2b2b]">Matching results</p><h2 className="mt-1 text-xl font-semibold text-[#0d0d0d]">Supply matched to each required item</h2><p className="mt-1 text-xs text-[#2b2b2b]">Each item is evaluated separately. A listing match is not a booking or a guarantee of fulfilment.</p></div><button className={quietButtonClass} onClick={() => { setRequirement(null); setMatches([]); setNotice('') }}>New requirement</button></div>
+      {matches.map((group) => <section key={group.item.id} className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2"><div><h3 className="text-sm font-semibold text-[#0d0d0d]">{group.item.label}</h3><p className="mt-1 text-xs text-[#2b2b2b]">{group.item.category} · {group.item.path} · {group.item.quantity} required</p></div><Status>{group.matches.length} match{group.matches.length === 1 ? '' : 'es'}</Status></div>
+        {group.matches.length === 0 ? <Empty title="No available matches for this item" detail="Try adjusting this item's quantity, condition, budget or utilization path." /> :
+        <div className="space-y-3">{group.matches.map((match) => <article key={match.asset.id} className="border border-[#2b2b2b]/20 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="text-base font-semibold text-[#0d0d0d]">{match.asset.title}</h4><p className="mt-1 text-xs text-[#2b2b2b]">{match.asset.category} · {match.asset.location} · {formatMoney(match.asset.price, match.asset.currency)} / unit</p></div><div className="text-right"><p className="text-xl font-semibold text-[#0d0d0d]">{match.score}<span className="text-xs font-normal">/100</span></p><p className="text-[10px] uppercase text-[#2b2b2b]">Fit score</p></div></div>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2"><div><p className="text-[10px] font-semibold uppercase text-[#2b2b2b]">Satisfied</p>{match.reasons.map((reason) => <p key={reason} className="mt-1 flex items-center gap-2 text-xs"><Check className="size-3" />{reason}</p>)}</div><div><p className="text-[10px] font-semibold uppercase text-[#2b2b2b]">Needs review</p>{match.warnings.length ? match.warnings.map((warning) => <p key={warning} className="mt-1 text-xs text-[#2b2b2b]">• {warning}</p>) : <p className="mt-1 text-xs">No fit warnings.</p>}</div></div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#2b2b2b]/15 pt-3"><p className="text-xs text-[#2b2b2b]">{match.availableQuantity} units available for selected dates</p><button className={buttonClass} disabled={state.requests.some((request) => request.requirementId === requirement.id && request.requirementItemId === group.item.id && request.assetId === match.asset.id && request.status !== 'Cancelled')} onClick={() => sendRequest(match, group.item)}>{state.requests.some((request) => request.requirementId === requirement.id && request.requirementItemId === group.item.id && request.assetId === match.asset.id && request.status !== 'Cancelled') ? 'Request submitted' : 'Send request'} <ArrowRight className="size-3.5" /></button></div>
+        </article>)}</div>}
+      </section>)}
+    </section> : <Notice>SmartMatch evaluates each item in your requirement against published marketplace listings. Requests are submitted separately for each selected item and listing.</Notice>}
   </div>
 }
 
