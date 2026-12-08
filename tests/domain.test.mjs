@@ -78,6 +78,11 @@ test('available quantity subtracts overlapping confirmed reservations', () => {
   assert.equal(getAvailableQuantity(asset, bookings, requirement.startDate, '2027-02-01'), 0)
 })
 
+test('shared listing availability uses the server-calculated date-range quantity', () => {
+  const sharedAsset = { ...asset, storageScope: 'shared', availableQuantity: 1 }
+  assert.equal(getAvailableQuantity(sharedAsset, [], requirement.startDate, requirement.endDate), 1)
+})
+
 test('SmartMatch ranks a listing that satisfies the full requirement', () => {
   const results = matchRequirement(requirement, { assets: [asset], requirements: [requirement], requests: [], bookings: [] })
   assert.equal(results.length, 1)
