@@ -203,17 +203,53 @@ export function SmartMatchPage() {
 
 export function RequestsPage() {
   const state = useWorkspaceState()
-  return <div className="space-y-8"><PageHeading eyebrow="AssetLoop / Operations" title="Requests" description="Track enquiries submitted against published asset listings. Each request is saved in the shared database." action={<Link to="/app/smartmatch" className={quietButtonClass}>Create requirement <Sparkles className="size-3.5" /></Link>} />
-    {state.requests.length === 0 ? <Empty title="No requests yet" detail="Create a requirement in SmartMatch and send it to a published listing. Submitted requests will appear in this browser workspace." /> :
+  const [ownerKey, setOwnerKey] = useState('')
+  const [ownerRequests, setOwnerRequests] = useState<OwnerRequest[]>([])
+  const [ownerNotice, setOwnerNotice] = useState('')
+  const [loadingOwnerInbox, setLoadingOwnerInbox] = useState(false)
+  const [decisionBusy, setDecisionBusy] = useState('')
+  async function loadOwnerInbox(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!ownerKey.trim() || loadingOwnerInbox) return
+    setLoadingOwnerInbox(true)
+    setOwnerNotice('')
+    try {
+      setOwnerRequests(await fetchOwnerRequests(ownerKey.trim()))
+      setOwnerNotice('Owner inbox loaded. Keep this key private.')
+    } catch (error) {
+      setOwnerRequests([])
+      setOwnerNotice(error instanceof Error ? error.message : 'The owner inbox could not be loaded.')
+    } finally { setLoadingOwnerInbox(false) }
+  }
+  async function decide(requestId: string, decision: 'approve' | 'decline') {
+    if (!ownerKey || decisionBusy) return
+    setDecisionBusy(requestId)
+    try {
+      const updated = await decideOwnerRequest(ownerKey, requestId, decision)
+      setOwnerRequests((current) => current.map((item) => item.id === requestId ? { ...item, status: updated.status } : item))
+      setOwnerNotice(`Request ${decision === 'approve' ? 'approved' : 'declined'}.`)
+    } catch (error) {
+      setOwnerNotice(error instanceof Error ? error.message : 'The decision could not be saved.')
+    } finally { setDecisionBusy('') }
+  }
+  return <div className="space-y-8"><PageHeading eyebrow="AssetLoop / Operations" title="Requests" description="Track submitted enquiries and manage requests for listings you own." action={<Link to="/app/smartmatch" className={quietButtonClass}>Create requirement <Sparkles className="size-3.5" /></Link>} />
+    <section className="space-y-4 border border-[#2b2b2b]/20 p-5">
+      <div><h2 className="text-base font-semibold text-[#0d0d0d]">Owner inbox</h2><p className="mt-1 text-xs leading-5 text-[#2b2b2b]">Enter the one-time owner access key shown when you published your listing. No account or login is required.</p></div>
+      <form onSubmit={loadOwnerInbox} className="flex flex-col gap-2 sm:flex-row"><input className={fieldClass} type="password" autoComplete="off" value={ownerKey} onChange={(event) => setOwnerKey(event.target.value)} placeholder="Owner access key" aria-label="Owner access key" /><button className={buttonClass} disabled={loadingOwnerInbox || !ownerKey.trim()}>{loadingOwnerInbox ? 'Loading…' : 'Open owner inbox'}</button></form>
+      {ownerNotice ? <p role="status" className="text-xs text-[#0d0d0d]">{ownerNotice}</p> : null}
+      {ownerRequests.length ? <div className="divide-y divide-[#2b2b2b]/15 border-y border-[#2b2b2b]/20">{ownerRequests.map((request) => <article key={request.id} className="space-y-3 py-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#0d0d0d]">{request.requester?.requirementTitle ?? 'Requirement request'}</h3><p className="mt-1 text-xs text-[#2b2b2b]">{request.requester?.name ?? 'Requester'} · {request.requester?.email ?? 'Contact unavailable'} · {request.quantity} unit(s)</p></div><Status>{request.status}</Status></div><p className="text-xs text-[#2b2b2b]">{request.startDate} – {request.endDate} · {request.requester?.location ?? 'Location not supplied'}</p>{request.message ? <p className="text-xs text-[#2b2b2b]">{request.message}</p> : null}{request.status === 'Pending' ? <div className="flex flex-wrap gap-2"><button className={buttonClass} disabled={!!decisionBusy} onClick={() => decide(request.id, 'approve')}>{decisionBusy === request.id ? 'Saving…' : 'Approve request'}</button><button className={quietButtonClass} disabled={!!decisionBusy} onClick={() => decide(request.id, 'decline')}>Decline</button></div> : null}</article>)}</div> : null}
+      <p className="text-[10px] leading-5 text-[#2b2b2b]">The key is held only in this page's memory and is not saved to browser storage. Approval records the owner's decision; booking creation is a separate next step.</p>
+    </section>
+    <section className="space-y-4"><h2 className="text-base font-semibold text-[#0d0d0d]">Requests submitted from this browser</h2>
+    {state.requests.length === 0 ? <Empty title="No locally cached requests" detail="Requests submitted in this browser appear here. The owner inbox above retrieves requests directly from the shared database." /> :
     <div className="divide-y divide-[#2b2b2b]/15 border-y border-[#2b2b2b]/20">{state.requests.map((request) => {
       const asset = state.assets.find((item) => item.id === request.assetId)
       const requirement = state.requirements.find((item) => item.id === request.requirementId)
       return <article key={request.id} className="space-y-3 py-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-sm font-semibold text-[#0d0d0d]">{asset?.title ?? 'Asset listing'}</h2><p className="mt-1 text-xs text-[#2b2b2b]">Requirement: {requirement?.title ?? 'Saved requirement'} · {request.quantity} unit(s)</p></div><Status>{request.status}</Status></div><p className="text-xs text-[#2b2b2b]">{request.startDate} – {request.endDate} · {request.message || 'No additional notes'}</p></article>
     })}</div>}
-    <Notice>Requests are stored in the shared database. Owner approval and booking creation are not enabled yet because this no-account prototype does not have a scoped owner-control mechanism.</Notice>
+    </section>
   </div>
 }
-
 export function BookingsPage() {
   const state = useWorkspaceState()
   const bookings = state.bookings.map((booking) => ({ ...booking, asset: state.assets.find((asset) => asset.id === booking.assetId) })).sort((a, b) => a.startDate.localeCompare(b.startDate))
