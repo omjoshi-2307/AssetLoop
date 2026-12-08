@@ -23,6 +23,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export type NewAsset = Omit<AssetListing, 'id' | 'availableQuantity' | 'createdAt' | 'storageScope'>
+export interface OwnerRequest extends AssetRequest { requester: { requirementTitle: string; location: string; name: string; email: string; notes: string } | null }
 export type NewRequirement = Omit<Requirement, 'id' | 'createdAt'>
 export type NewAssetRequest = Omit<AssetRequest, 'id' | 'status' | 'createdAt'>
 
@@ -31,16 +32,14 @@ export async function fetchSharedAssets(): Promise<AssetListing[]> {
   return result.data
 }
 
-export async function createAssetListing(input: NewAsset): Promise<AssetListing> {
-  const result = await request<{ data: AssetListing }>('/api/assets', {
+export async function createAssetListing(input: NewAsset): Promise<{ asset: AssetListing; ownerAccessKey: string }> {
+  const result = await request<{ data: AssetListing; ownerAccessKey: string }>('/api/assets', {
     method: 'POST',
     body: JSON.stringify(input),
   })
   return {
-    ...result.data,
-    contactName: input.contactName,
-    contactEmail: input.contactEmail,
-    storageScope: 'shared',
+    asset: { ...result.data, contactName: input.contactName, contactEmail: input.contactEmail, storageScope: 'shared' },
+    ownerAccessKey: result.ownerAccessKey,
   }
 }
 
@@ -60,6 +59,22 @@ export async function createAssetRequest(input: NewAssetRequest): Promise<AssetR
   const result = await request<{ data: AssetRequest }>('/api/requests', {
     method: 'POST',
     body: JSON.stringify(input),
+  })
+  return result.data
+}
+
+export async function fetchOwnerRequests(ownerAccessKey: string): Promise<OwnerRequest[]> {
+  const result = await request<{ data: OwnerRequest[] }>('/api/owner-requests', {
+    headers: { Authorization: `Bearer ${ownerAccessKey}` },
+  })
+  return result.data
+}
+
+export async function decideOwnerRequest(ownerAccessKey: string, requestId: string, decision: 'approve' | 'decline'): Promise<AssetRequest> {
+  const result = await request<{ data: AssetRequest }>('/api/owner-requests', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${ownerAccessKey}` },
+    body: JSON.stringify({ requestId, decision }),
   })
   return result.data
 }
