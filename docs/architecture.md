@@ -4,7 +4,7 @@
 
 This document distinguishes the current repository from the target MVP architecture.
 
-The current application is a React single-page application with a public landing page and workspace interface. Workspace pages currently provide UI scaffolding and honest empty states. Persistent domain workflows must be implemented and verified before they are described as live.
+The current application is a React single-page application with a public landing page and workspace. Supabase PostgreSQL stores asset listings, requirements and requests. Vercel Functions provide listing reads, listing creation, requirement submission and request submission. The browser hydrates published listings from the shared API; requirement and request history remains cached locally because no cross-device inbox is exposed.
 
 AssetLoop is intentionally designed as a public application without account-based access. Public availability does not mean unrestricted database access.
 
@@ -51,7 +51,7 @@ Feature modules should be added as working functionality is implemented; do not 
 - Feature modules own their UI and domain-specific behavior.
 - Shared domain rules must not be duplicated across page components.
 
-Current workspace routes include overview, marketplace, assets, bookings, requests, SmartMatch, analytics, and settings. A route placeholder is not a completed feature.
+Current workspace routes include overview, marketplace, published assets, bookings, requests, SmartMatch, analytics, and settings. Asset listing reads and writes, requirement submission and request submission are connected to the backend. Request history remains local to the submitting browser; owner approval and booking creation are not enabled.
 
 ## 5. Target request flow
 
@@ -67,9 +67,9 @@ flowchart TD
     Owner["Scoped owner action link"] --> API
 ```
 
-The browser must not hold privileged database credentials. Public reads should expose only the fields needed by the marketplace. Writes and sensitive state transitions should pass through narrow server-side operations.
+The browser does not hold privileged database credentials. `/api/assets` exposes only allowlisted listing fields and omits owner contact details. Listing, requirement and request writes pass through server-side operations. Owner decisions and booking transitions remain disabled.
 
-## 6. Data access and environment
+## 6. Current data access and environment
 
 - Browser configuration may contain the project URL and publishable key only.
 - Privileged database credentials remain server-side.
