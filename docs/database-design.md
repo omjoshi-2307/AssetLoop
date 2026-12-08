@@ -1,6 +1,6 @@
 # AssetLoop — Database Design and Security
 
-> **Status:** The core schema is applied in the AssetLoop Supabase project and tracked by `supabase/migrations/20261208043024_assetloop_core_backend_schema.sql`. The four live tables are `asset_listings`, `requirements`, `asset_requests`, and `bookings`. RLS is enabled on all four; the server-side `service_role` and database administrator have table privileges, while `anon` and `authenticated` have no direct table grants or policies.
+> **Status:** The core schema is applied in the AssetLoop Supabase project and tracked by `supabase/migrations/20261208043024_assetloop_core_backend_schema.sql`. The five live tables are `asset_listings`, `requirements`, `requirement_items`, `asset_requests`, and `bookings`. RLS is enabled on all five; the server-side `service_role` and database administrator have table privileges, while `anon` and `authenticated` have no direct table grants or policies.
 
 ## 1. Design goals
 
@@ -20,11 +20,12 @@ Core requirements:
 | Table | Purpose |
 | --- | --- |
 | `asset_listings` | Shared offer details, quantity, utilization path, condition, location, price, availability and private owner contact fields |
-| `requirements` | Single-category demand, quantity, condition, location, budget, currency, dates and private requester contact fields |
-| `asset_requests` | A pending request connecting one listing to one requirement |
+| `requirements` | Parent demand record with shared title, location, dates, notes and private requester contact fields; legacy single-item fields mirror the first item |
+| `requirement_items` | One-to-many child records; each item has its own label, category, utilization path, quantity, condition, budget and currency |
+| `asset_requests` | A pending request connecting one listing to a parent requirement and, for new multi-item workflows, a specific requirement item |
 | `bookings` | Owner-authorized rental reservation with date range, quantity and lifecycle status |
 
-Multi-item requirement items, availability blocks and booking event history are not implemented. Owner capability hashes are stored on `asset_listings.owner_access_token_hash`.
+Availability blocks and booking event history are not implemented. Multi-item requirements are stored as a parent `requirements` row with 1–20 `requirement_items` child rows. Owner capability hashes are stored on `asset_listings.owner_access_token_hash`.
 
 ## 3. Core field and constraint guidance
 
@@ -44,7 +45,7 @@ Applied fields:
 - `notes`, `requester_name`, `requester_email`, `created_at`.
 
 ### asset_requests
-A request references one listing and one requirement. It stores requested quantity, dates, message, status and timestamp. Server-side submission rechecks path, category, condition, quantity, currency, budget and listing availability dates. Pending requests do not reserve inventory.
+A request references one listing and one parent requirement. New multi-item requests also reference `requirement_item_id`; legacy single-item requests keep this field null. It stores the selected item's quantity, shared dates, message, status and timestamp. Partial unique indexes prevent duplicate requests for the same listing/item while preserving the legacy uniqueness rule. Server-side submission rechecks path, category, condition, quantity, currency, budget and listing availability dates. Pending requests do not reserve inventory.
 
 ### bookings
 The table includes a unique request reference, listing and requirement references, quantity, dates and status. Approved RENT requests can be converted into bookings through `public.create_booking_for_approved_request`. The function locks the listing row, rechecks the approved request and date range, calculates the peak concurrent quantity of overlapping upcoming/active bookings for every day in the requested range, and inserts at most one booking per request. A unique request reference and idempotent existing-booking check prevent duplicate creation.
@@ -77,7 +78,7 @@ Prefer a narrow public view or server endpoint over broad table access.
 
 ## 5. Applied database privileges and RLS
 
-- RLS is enabled on all four applied tables.
+- RLS is enabled on all five applied tables.
 - No `anon` or `authenticated` policies are present.
 - Table privileges are granted to `service_role`; browser roles have no direct table grants.
 - Current reads and writes pass through Vercel Functions using a server-side Supabase secret key.
@@ -109,8 +110,8 @@ Current operations and remaining work:
 | GET `/api/assets` | Active listings only, bounded result set, public fields only; optional `startDate` and `endDate` return date-range availability — implemented |
 | POST `/api/assets` | Payload validation, field limits, category/path validation — implemented |
 | Update or close listing | Requires a scoped owner action; not implemented |
-| POST `/api/requirements` | Positive quantity, valid dates, budget/currency and contact validation — implemented |
-| POST `/api/requests` | Active listing, path/category/condition/quantity/date/currency/budget compatibility and a fresh server-side rental availability check — implemented |
+| POST `/api/requirements` | Shared date/contact validation, 1–20 item limit, and per-item category/path/quantity/condition/budget validation; parent and items inserted atomically — implemented |
+| POST `/api/requests` | Valid parent/item relationship, active listing, item-level path/category/condition/quantity/budget/currency fit and fresh server-side rental availability check — implemented |
 | Owner decision | One-time owner capability, pending-state conditional update — implemented |
 | POST `/api/bookings` | Owner capability, approved RENT request, locked listing, overlapping quantity check, one booking per request — implemented |
 | GET `/api/bookings` | Owner capability, listing-scoped booking list — implemented |
@@ -146,4 +147,4 @@ Before applying a schema migration:
 - Test public reads and rejected writes using the actual deployed roles.
 - Test concurrent booking attempts and transaction rollback behavior.
 
-The current server API supports GET/POST on `/api/assets`, POST on `/api/requirements`, POST on `/api/requests`, GET/POST on `/api/owner-requests`, and GET/POST/PATCH on `/api/bookings`. Owner request and booking reads are listing-scoped by the one-time capability key. Requester-side cross-device history remains pending. Public listing reads, SmartMatch, request submission, and booking creation now use the same date-range availability calculation.
+The current server API supports GET/POST on `/api/assets`, POST on `/api/requirements` (1–20 child items created atomically), POST on `/api/requests` (item-scoped), GET/POST on `/api/owner-requests` (includes the requested item label), and GET/POST/PATCH on `/api/bookings`. Owner request and booking reads are listing-scoped by the one-time capability key. Requester-side cross-device history remains pending. Public listing reads, SmartMatch, request submission, and booking creation now use the same date-range availability calculation.
