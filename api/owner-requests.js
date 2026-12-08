@@ -37,13 +37,46 @@ export default async function handler(req, res) {
 
       const { data, error } = await db
         .from('asset_requests')
-        .select('id,asset_id,requirement_id,requirement_item_id,quantity,start_date,end_date,message,status,created_at,requirements(title,location,requester_name,requester_email,notes),requirement_items(label),bookings(id)')
+        .select('id,asset_id,requirement_id,requirement_item_id,quantity,start_date,end_date,message,status,created_at,requirements(title,quantity,location,requester_name,requester_email,notes),requirement_items(label,quantity),bookings(id)')
         .eq('asset_id', owner.id)
         .order('created_at', { ascending: false })
         .limit(100)
 
       if (error) throw error
+
+      const itemIds = [...new Set(data.map((row) => row.requirement_item_id).filter(Boolean))]
+      const legacyRequirementIds = [...new Set(data.filter((row) => !row.requirement_item_id).map((row) => row.requirement_id))]
+      const aggregateQueries = []
+      if (itemIds.length) aggregateQueries.push(db.from('asset_requests')
+        .select('requirement_item_id,quantity')
+        .eq('status', 'approved')
+        .in('requirement_item_id', itemIds))
+      if (legacyRequirementIds.length) aggregateQueries.push(db.from('asset_requests')
+        .select('requirement_id,quantity')
+        .eq('status', 'approved')
+        .is('requirement_item_id', null)
+        .in('requirement_id', legacyRequirementIds))
+      const aggregateResults = await Promise.all(aggregateQueries)
+      const itemApproved = new Map()
+      const legacyApproved = new Map()
+      for (const result of aggregateResults) {
+        if (result.error) throw result.error
+        for (const approved of result.data || []) {
+          if (approved.requirement_item_id) {
+            itemApproved.set(approved.requirement_item_id, (itemApproved.get(approved.requirement_item_id) || 0) + approved.quantity)
+          } else {
+            legacyApproved.set(approved.requirement_id, (legacyApproved.get(approved.requirement_id) || 0) + approved.quantity)
+          }
+        }
+      }
+
       return sendJson(res, 200, { data: data.map((row) => ({
+        requiredQuantity: row.requirement_items?.quantity ?? row.requirements?.quantity ?? row.quantity,
+        approvedQuantity: row.requirement_item_id
+          ? (itemApproved.get(row.requirement_item_id) || 0)
+          : (legacyApproved.get(row.requirement_id) || 0),
+        remainingQuantity: Math.max(0, (row.requirement_items?.quantity ?? row.requirements?.quantity ?? row.quantity) -
+          (row.requirement_item_id ? (itemApproved.get(row.requirement_item_id) || 0) : (legacyApproved.get(row.requirement_id) || 0))),
         id: row.id,
         assetId: row.asset_id,
         requirementId: row.requirement_id,
@@ -80,17 +113,32 @@ export default async function handler(req, res) {
     const owner = await authorizeOwner(db, req)
     if (!owner) return sendJson(res, 401, { error: 'A valid owner access key is required.' })
 
-    const nextStatus = decision === 'approve' ? 'approved' : 'declined'
-    const { data, error } = await db
-      .from('asset_requests')
-      .update({ status: nextStatus })
-      .eq('id', requestId)
-      .eq('asset_id', owner.id)
-      .eq('status', 'pending')
-      .select('id,asset_id,requirement_id,quantity,start_date,end_date,message,status,created_at')
-      .maybeSingle()
+    let data
+    let error
+    if (decision === 'approve') {
+      const result = await db.rpc('approve_asset_request', {
+        p_asset_id: owner.id,
+        p_request_id: requestId,
+      })
+      data = result.data
+      error = result.error
+    } else {
+      const result = await db
+        .from('asset_requests')
+        .update({ status: 'declined' })
+        .eq('id', requestId)
+        .eq('asset_id', owner.id)
+        .eq('status', 'pending')
+        .select('id,asset_id,requirement_id,requirement_item_id,quantity,start_date,end_date,message,status,created_at')
+        .maybeSingle()
+      data = result.data
+      error = result.error
+    }
 
-    if (error) throw error
+    if (error) {
+      if (error.code === 'P0001') return sendJson(res, 409, { error: error.message })
+      throw error
+    }
     if (!data) {
       return sendJson(res, 409, { error: 'This request is no longer pending or does not belong to this listing.' })
     }
@@ -99,6 +147,7 @@ export default async function handler(req, res) {
       id: data.id,
       assetId: data.asset_id,
       requirementId: data.requirement_id,
+      ...(data.requirement_item_id ? { requirementItemId: data.requirement_item_id } : {}),
       quantity: data.quantity,
       startDate: data.start_date,
       endDate: data.end_date,
