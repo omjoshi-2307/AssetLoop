@@ -8,7 +8,7 @@ AssetLoop is a B2B-oriented platform concept for connecting underutilized busine
 
 The three intended utilization paths are **RENT, SELL, and REUSE**.
 
-> **Project status:** Active MVP development. The repository currently contains the React application foundation and workspace interface. The workflows described below are the product target; only features verified in the current codebase should be represented as implemented.
+> **Project status:** The interactive browser-local MVP is implemented. Asset listings, marketplace filters, structured single-item requirements, deterministic SmartMatch, request decisions, rental bookings, availability calculations, and activity summaries work with records stored in the current browser. This is a functional prototype—not yet a shared multi-business service. Cross-device persistence, trusted owner controls, and the production data layer remain outstanding.
 
 ---
 
@@ -84,22 +84,22 @@ flowchart TD
     H --> J["Update quantity and booking status"]
 ```
 
-1. An owner publishes an asset with category, quantity, condition, location, utilization path, and relevant terms.
-2. A requester submits a structured requirement with item quantities, dates where relevant, location, and budget.
-3. SmartMatch filters and ranks suitable listings.
+1. A listing is created with category, quantity, condition, location, utilization path, price, and availability dates.
+2. A requester submits a single-category requirement with quantity, minimum condition, dates, location, and optional total budget.
+3. SmartMatch filters and ranks listings and explains satisfied constraints and warnings.
 4. The requester submits a request for a selected listing and quantity.
-5. The owner reviews and accepts or declines.
-6. An approved rental updates the booking record and reserved quantity through a controlled database operation.
+5. The request is approved or declined in the local prototype.
+6. An approved rental creates a booking; approved SELL and REUSE requests reduce the listed quantity.
 
-A match is not a booking. Availability must be checked again when an allocation is confirmed. The same domain rules should govern the interface and server operations, with explicit request states and database-enforced quantity constraints. Keep matching and availability calculations independently testable.
+A match is not a booking. Availability is checked again when a rental request is approved. These domain rules currently run in the browser against browser-local records; database-enforced allocation and trusted owner controls are not yet connected.
 
 ## SmartMatch
 
-SmartMatch is the planned requirement-based discovery capability. The first implementation should be deterministic and explainable—not presented as AI unless an actual AI capability is built.
+SmartMatch is implemented as a deterministic, explainable requirement-based discovery capability. It is not presented as AI.
 
 **Eligibility criteria:**
 - Utilization path and asset category.
-- Required specifications and condition.
+- Minimum acceptable condition.
 - Available quantity.
 - Rental date availability.
 - Location or service-area fit.
@@ -107,28 +107,30 @@ SmartMatch is the planned requirement-based discovery capability. The first impl
 
 **Expected result:** eligible listings with clear reasons for their ranking. If no listing satisfies the hard constraints, the system should explain why rather than fabricate a match.
 
-For multi-item requirements, each item must be evaluated separately. Partial fulfillment across suppliers must show each supplier's actual contribution; it must never imply that one supplier can provide more than its available quantity. Candidate retrieval should be bounded and filtered in the database, with indexes for common marketplace filters. Match explanations must be readable without relying on color alone.
+The current form handles one asset category per requirement. Multi-item requests and partial fulfillment across suppliers are future work. Current match scoring checks category, minimum condition, quantity, date coverage, location, and total budget. Match explanations show satisfied criteria and warnings.
 
 ## MVP Scope and Status
 
-The repository currently contains the React application foundation and workspace interface. Update this table as features are implemented and verified.
+The core interaction loop is implemented as a browser-local prototype. Records persist in the current browser's local storage and can be used to exercise the workflow end to end.
 
 | Capability | Status |
 | --- | --- |
-| React + TypeScript + Vite foundation | Implemented |
-| Application shell and workspace navigation | Implemented |
-| Workspace page layouts and empty states | UI implemented |
-| Persistent asset listing creation and management | Pending |
-| Functional marketplace search | Pending |
-| Structured multi-item requirements | Pending |
-| Deterministic SmartMatch | Pending |
-| Request submission and owner decisions | Pending |
-| Booking and quantity integrity | Pending |
-| Automated tests and accessibility verification | Pending |
-| Production security review | Pending |
+| React + TypeScript + Vite foundation and workspace navigation | Implemented |
+| Create and manage asset listings | Implemented locally |
+| Marketplace search and category/path/location filters | Implemented locally |
+| Structured single-category requirement submission | Implemented locally |
+| Deterministic SmartMatch with condition, quantity, date, location and budget fit | Implemented and covered by domain tests |
+| Request submission and local approve/decline decisions | Implemented locally |
+| Rental booking creation and overlapping-date availability | Implemented locally |
+| SELL and REUSE quantity reduction after approval | Implemented locally |
+| Overview and analytics from actual local records | Implemented locally |
+| Multi-item requirements and partial fulfilment across suppliers | Pending |
+| Shared database persistence and cross-business discovery | Pending |
+| Trusted owner decision controls and production security review | Pending |
 
-No seeded business inventory or fabricated impact metrics should be presented as real. Each workflow must be verified with valid, invalid, empty, loading, and failure cases before it is described as complete. Listing, requirement, and booking forms must remain keyboard-operable, labelled, responsive, and clear when validation fails.
+Local records are not shared across devices or businesses. Request decisions in this prototype do not prove listing ownership or send notifications. Payments, delivery, handover verification, and legal transfer are not implemented. No seeded business inventory or fabricated impact metrics are presented as real.
 
+The repository includes automated domain tests and a CI workflow that runs linting, tests, and a production build.
 ## Technology Stack
 
 | Area | Technology |
@@ -146,7 +148,7 @@ No seeded business inventory or fabricated impact metrics should be presented as
 ## Getting Started
 
 ### Prerequisites
-- Node.js 22 or later
+- Node.js 26
 - npm
 
 ### Install and run
@@ -160,6 +162,7 @@ npm run dev
 
 ```bash
 npm run lint
+npm test
 npm run build
 ```
 
