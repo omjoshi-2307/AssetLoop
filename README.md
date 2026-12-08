@@ -8,7 +8,7 @@ AssetLoop is a B2B-oriented platform concept for connecting underutilized busine
 
 The three intended utilization paths are **RENT, SELL, and REUSE**.
 
-> **Project status:** The shared Supabase schema is applied and tracked in `supabase/migrations`. Vercel API routes now support public marketplace reads, asset listing creation, requirement submission, and request submission. Published assets are shared across devices; requester and owner workflow history is still cached in the originating browser. Owner approval, booking creation, multi-item requirements, abuse controls, and the production security review remain outstanding. Authentication is intentionally not part of this product.
+> **Project status:** The shared Supabase schema is applied and tracked in `supabase/migrations`. Vercel API routes now support public marketplace reads, asset listing creation, requirement submission, and request submission. Published assets are shared across devices; requester and owner workflow history is still cached in the originating browser. Owner approval and date-checked rental booking creation are implemented through one-time owner capability keys. Multi-item requirements, live availability recalculation, abuse controls, and the production security review remain outstanding. Authentication is intentionally not part of this product.
 
 ---
 
@@ -89,9 +89,10 @@ flowchart TD
 3. SmartMatch filters and ranks listings and explains satisfied constraints and warnings.
 4. The requester submits a request for a selected listing and quantity.
 5. The request is validated by the server and stored with a pending status.
-6. The listing owner retrieves pending requests with a one-time owner access key and can approve or decline each request.
+6. The listing owner retrieves requests with a one-time owner access key and can approve or decline each request.
+7. An approved RENT request can be converted into a booking through an atomic database operation that rechecks date-overlapping inventory.
 
-A match is not a booking. SmartMatch runs in the browser against published listings returned by the API, while the server revalidates category, path, condition, quantity, currency, budget and dates before storing a request. Pending requests do not reserve inventory. Owner decisions are protected by a high-entropy capability key; only its SHA-256 hash is stored in the database. Approval records the decision but does not create a booking or reserve stock.
+A match is not a booking. SmartMatch runs in the browser against published listings returned by the API, while the server revalidates category, path, condition, quantity, currency, budget and dates before storing a request. Pending requests do not reserve inventory. Owner decisions and booking management are protected by a high-entropy capability key; only its SHA-256 hash is stored in the database. An approved RENT request can create one booking. The database serializes booking creation per listing, checks existing overlapping reservations, and rejects over-allocation. Booking status transitions are date- and state-constrained.
 
 ## SmartMatch
 
@@ -124,7 +125,9 @@ The shared listing and submission backend is connected. Asset listings persist i
 | Deterministic SmartMatch with condition, quantity, date, location, budget and currency fit | Implemented and covered by domain tests |
 | Server-side request validation and persistence | Implemented through API |
 | Owner request inbox and approve/decline decisions | Implemented for listings created after owner keys were introduced; key-protected server API |
-| Booking creation and atomic inventory allocation | Pending |
+| Owner-authorized booking creation with atomic overlapping-date inventory checks | Implemented through a database function and `/api/bookings` |
+| Owner booking retrieval and date-constrained status management | Implemented through `/api/bookings` and the Bookings workspace |
+| Live date-based marketplace availability recalculation | Pending |
 | Multi-item requirements and partial fulfilment across suppliers | Pending |
 | Rate limiting, abuse prevention and production security review | Pending |
 
