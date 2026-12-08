@@ -16,8 +16,8 @@ import {
 } from '@/features/workspace/WorkspacePages'
 
 /**
- * Public landing experience and workspace shell.
- * Domain data and write workflows remain gated until their backend services are connected.
+ * Public landing experience and functional browser-local workspace.
+ * Operational records currently remain in the active browser.
  */
 const workspacePages = {
   marketplace: <MarketplacePage />,
