@@ -1,0 +1,69 @@
+import {
+  getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString,
+  isEmail, isDate, isPositiveInteger, CATEGORIES, PATHS, CONDITIONS, toPublicAsset,
+} from './_lib/backend.js'
+
+const PUBLIC_COLUMNS = 'id,title,description,category,path,quantity,available_quantity,condition,location,price,currency,available_from,available_to,status,created_at'
+
+export default async function handler(req, res) {
+  try {
+    const db = getDatabase()
+
+    if (req.method === 'GET') {
+      const { data, error } = await db
+        .from('asset_listings')
+        .select(PUBLIC_COLUMNS)
+        .eq('status', 'active')
+        .gt('available_quantity', 0)
+        .gte('available_to', new Date().toISOString().slice(0, 10))
+        .order('created_at', { ascending: false })
+        .limit(100)
+
+      if (error) throw error
+      return sendJson(res, 200, { data: data.map(toPublicAsset) })
+    }
+
+    if (req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST'])
+
+    const body = readJsonBody(req)
+    const title = cleanString(body.title, 120)
+    const description = cleanString(body.description, 3000)
+    const category = cleanString(body.category, 80)
+    const path = cleanString(body.path, 10)
+    const quantity = Number(body.quantity)
+    const condition = cleanString(body.condition, 20)
+    const location = cleanString(body.location, 160)
+    const price = Number(body.price)
+    const currency = cleanString(body.currency || 'INR', 3).toUpperCase()
+    const availableFrom = body.availableFrom
+    const availableTo = body.availableTo
+    const contactName = cleanString(body.contactName, 120)
+    const contactEmail = cleanString(body.contactEmail, 254)
+
+    if (title.length < 3 || description.length < 1 || !CATEGORIES.includes(category) ||
+        !PATHS.includes(path) || !isPositiveInteger(quantity) || !CONDITIONS.includes(condition) ||
+        location.length < 2 || !Number.isFinite(price) || price < 0 ||
+        (path === 'RENT' && price <= 0) || !/^[A-Z]{3}$/.test(currency) ||
+        !isDate(availableFrom) || !isDate(availableTo) || availableTo < availableFrom ||
+        contactName.length < 2 || !isEmail(contactEmail)) {
+      return sendJson(res, 400, { error: 'The asset listing contains invalid or incomplete fields.' })
+    }
+
+    const { data, error } = await db
+      .from('asset_listings')
+      .insert({
+        title, description, category, path, quantity, available_quantity: quantity,
+        condition, location, price, currency, available_from: availableFrom,
+        available_to: availableTo, contact_name: contactName, contact_email: contactEmail,
+      })
+      .select(PUBLIC_COLUMNS)
+      .single()
+
+    if (error) throw error
+    return sendJson(res, 201, { data: toPublicAsset(data) })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unable to process the asset listing.'
+    const status = message.includes('Request body') || message.includes('JSON') ? 400 : 500
+    return sendJson(res, status, { error: status === 400 ? message : 'The asset listing could not be processed.' })
+  }
+}
