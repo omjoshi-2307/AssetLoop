@@ -29,8 +29,14 @@ export interface OwnerBooking extends Booking { requester: { requirementTitle: s
 export type NewRequirement = Omit<Requirement, 'id' | 'createdAt'>
 export type NewAssetRequest = Omit<AssetRequest, 'id' | 'status' | 'createdAt'>
 
-export async function fetchSharedAssets(): Promise<AssetListing[]> {
-  const result = await request<{ data: AssetListing[] }>('/api/assets')
+export async function fetchSharedAssets(startDate?: string, endDate?: string): Promise<AssetListing[]> {
+  const params = new URLSearchParams()
+  if (startDate && endDate) {
+    params.set('startDate', startDate)
+    params.set('endDate', endDate)
+  }
+  const query = params.size ? `?${params.toString()}` : ''
+  const result = await request<{ data: AssetListing[] }>(`/api/assets${query}`)
   return result.data
 }
 
