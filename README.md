@@ -110,102 +110,120 @@ SmartMatch is the planned requirement-based discovery capability. The first impl
 
 For multi-item requirements, each item must be evaluated separately. Partial fulfillment across suppliers must show each supplier's actual contribution; it must never imply that one supplier can provide more than its available quantity.
 
-## Six Judging Parameters
+## Six Judging Parameters — Integrated Into AssetLoop
 
-AssetLoop's engineering and product decisions will be evaluated against the six stated parameters. These are implementation standards, not claims that every requirement is already complete.
+The six judging parameters are built into AssetLoop's actual product workflow. They are not separate add-on features: each one shapes how asset listings, marketplace discovery, SmartMatch, requests, bookings, and the user interface are designed and implemented.
 
-### 1. Code Quality
+### How the six parameters apply to the AssetLoop workflow
 
-**Objective:** Keep the codebase readable, modular, maintainable, and predictable.
+| AssetLoop capability | Code Quality | Security | Efficiency | Testing | Accessibility | Problem Alignment |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Asset listings** | Typed asset model and reusable listing form | Validate fields and restrict sensitive mutations | Paginated listing queries and indexed filters | Test required fields, quantities, and invalid values | Labelled fields and keyboard-operable forms | Makes idle equipment visible to potential users |
+| **Marketplace** | Isolated search and filter logic | Return only public listing fields | Database filtering, pagination, and bounded results | Test filters, empty results, and stale listings | Semantic result structure and clear filter controls | Helps requesters discover existing supply |
+| **Requirements** | Separate requirement and requirement-item models | Validate all submitted data server-side | Limit item counts and avoid unnecessary queries | Test multi-item quantities, dates, and budget constraints | Clear instructions and field-level errors | Converts fragmented demand into structured needs |
+| **SmartMatch** | Independent, deterministic matching module | Treat requirement and listing data as untrusted | Filter candidates before scoring; avoid full-table scans | Test hard constraints, ranking, and no-match cases | Explain match reasons in readable text, not color alone | Connects real demand to suitable available assets |
+| **Requests and bookings** | Explicit status model and domain operations | Controlled owner actions and database-enforced invariants | Atomic allocation and efficient availability checks | Test state transitions and concurrent booking attempts | Announce status changes and provide clear action labels | Turns discovery into traceable resource allocation |
+| **Workspace and analytics** | Reusable components and typed data contracts | Exclude private operational data from public responses | Calculate summaries from bounded, relevant records | Test empty states and metric calculations | Responsive layout, visible focus, and accessible navigation | Helps users understand the status and utilization of resources |
 
-- Use strict TypeScript types for domain entities, request payloads, and workflow states.
-- Separate UI components, domain logic, data access, and server-side operations.
-- Keep reusable validation and matching logic in focused modules.
-- Avoid duplicated business rules and oversized components.
-- Use consistent naming, clear error handling, and small focused functions.
-- Keep dependencies purposeful and commit the lockfile.
-- Remove dead code, unused dependencies, debug statements, and misleading placeholders.
+### 1. Code Quality — Maintainable asset workflows
 
-**Evidence:** understandable project structure, typed interfaces, lint results, build results, and reviewable implementation.
+AssetLoop's asset, requirement, matching, request, and booking logic must remain separate from presentation code.
 
-### 2. Security
+- Define strict TypeScript types for `AssetListing`, `Requirement`, `RequirementItem`, `AssetRequest`, and `Booking`.
+- Keep SmartMatch scoring, rental date overlap, and available-quantity calculations in independently testable domain modules.
+- Separate React pages and reusable components from database access and server-side operations.
+- Use shared schemas and validation rules instead of duplicating business rules across forms and endpoints.
+- Model request and booking statuses explicitly; reject unsupported state transitions.
+- Keep functions focused, dependencies purposeful, and the npm lockfile committed.
 
-**Objective:** Protect public workflows, business data, and database integrity.
+**AssetLoop quality gate:** a change to listing, matching, or booking logic must not require copying business rules into multiple pages. The same domain rule must behave consistently wherever it is used.
 
-- Treat all browser input as untrusted.
-- Validate and normalize data at the server boundary; client validation is for usability only.
-- Keep privileged database credentials exclusively in server-side environment variables.
-- Never expose service-role keys, database passwords, or private secrets in frontend code or `VITE_*` variables.
-- Enable Row Level Security on exposed database tables and grant only the minimum required access.
-- Route sensitive mutations through controlled server-side operations.
-- Use parameterized database queries and safe output rendering.
-- Enforce quantity, date, and status invariants in PostgreSQL.
-- Apply request-size limits, rate limits, and abuse controls to public write endpoints.
-- Avoid leaking stack traces, secrets, private contact details, or internal database information in client errors.
+### 2. Security — Safe public asset exchange
 
-**Important design constraint:** AssetLoop is designed without account-based access. Public browsing and submissions must therefore be separated from sensitive owner actions. Owner decisions and listing-management operations must use narrowly scoped, high-entropy, expiring, single-use action links or another explicitly reviewed server-side control. Never expose unrestricted owner controls merely because the interface is public.
+AssetLoop is a public application with no account or login workflow. This does not make unrestricted database access acceptable.
 
-### 3. Efficiency
+- Treat every listing, requirement, and request payload as untrusted.
+- Validate data on the server, including identifiers, quantities, dates, currencies, and allowed status values.
+- Keep privileged database credentials on the server; never expose service-role keys or database passwords in frontend code or `VITE_*` variables.
+- Enable Row Level Security on exposed Supabase tables and grant only the minimum public access required.
+- Expose only fields needed for public asset discovery; keep private contact data and internal records out of public responses.
+- Route sensitive listing changes and owner decisions through narrow server-side operations with scoped, expiring action controls.
+- Use parameterized queries, safe output rendering, request-size limits, rate limits, and generic client-facing errors.
+- Enforce quantity, date, and booking-state invariants in the database—not only in React.
 
-**Objective:** Make discovery and allocation responsive without wasting compute or database resources.
+**AssetLoop security gate:** a public visitor may discover available assets and submit a valid requirement, but must not gain unrestricted control over listings, owner decisions, or inventory simply by calling an endpoint directly. Scoped action links are capability controls, not proof of a person's legal identity or business ownership. If a safe owner-action mechanism is not implemented, keep that sensitive operation unavailable.
 
-- Index fields used for category, status, location, utilization path, and date-range filtering.
-- Filter in the database before sending candidate listings to the browser.
-- Use deterministic matching with documented hard filters and ranking rules.
-- Avoid N+1 queries and repeated full-table reads.
-- Paginate marketplace results and select only required columns.
-- Use database constraints and transactions for capacity-sensitive operations.
-- Avoid unnecessary re-renders and oversized frontend bundles.
-- Measure query and workflow performance before claiming optimization.
+### 3. Efficiency — Faster discovery, accurate availability
 
-**Evidence:** query plans where useful, bounded result sets, responsive matching, and no duplicate or conflicting allocations.
+AssetLoop's main performance challenge is finding suitable supply for structured, potentially multi-item demand.
 
-### 4. Testing
+- Filter listings by utilization path, category, status, and location in the database before matching.
+- Index fields used frequently in marketplace filtering and availability checks.
+- Paginate marketplace results and retrieve only the columns needed by the interface.
+- Use deterministic SmartMatch hard filters before applying ranking; do not score obviously ineligible listings.
+- Bound the number of requirement items and candidate listings processed per request.
+- Avoid N+1 queries, repeated full-table reads, and unnecessary React re-renders.
+- Confirm rental availability through an atomic database operation at booking time.
 
-**Objective:** Verify that core workflows and failure conditions behave correctly.
+**AssetLoop efficiency gate:** SmartMatch must return a bounded set of explainable candidates, and booking confirmation must not rely on stale availability calculated earlier in the browser.
 
-- Unit-test validation, date-overlap calculations, quantity calculations, and SmartMatch scoring.
-- Integration-test database constraints, server operations, and request status transitions.
-- Test invalid, missing, oversized, and unexpected inputs.
-- Test concurrent booking attempts to ensure available quantity cannot be oversold.
-- Test public endpoint abuse controls and rejected operations.
-- Test empty, loading, success, and error states in the interface.
-- Run lint and production build checks before deployment.
-- Keep test results reproducible; do not claim tests passed unless they were actually run.
+### 4. Testing — Prove the complete utilization journey
 
-**Core acceptance scenario:** create a listing, submit a requirement, obtain eligible matches, submit a request, record the owner's decision, and verify that the final allocation updates availability correctly.
+Testing must verify AssetLoop's business rules, including failure and concurrency cases—not only whether pages render.
 
-### 5. Accessibility
+- **Listing tests:** valid asset creation, required fields, positive quantities, supported utilization paths.
+- **Marketplace tests:** category and location filters, pagination, empty results, inactive listings.
+- **Requirement tests:** multiple requested items, date validity, budget and currency validation.
+- **SmartMatch tests:** category/specification compatibility, condition, quantity, date overlap, location, budget, and no-match explanations.
+- **Request tests:** valid and invalid status transitions, duplicate submissions, expired action controls.
+- **Booking tests:** availability re-checks, transaction rollback, and concurrent attempts that could otherwise oversell inventory.
+- **Interface tests:** loading, empty, success, and error states, keyboard operation, and responsive layouts.
+- Run `npm run lint` and `npm run build`; report test results only after actually running them.
 
-**Objective:** Make the application usable across devices and interaction methods.
+**AssetLoop end-to-end acceptance test:** publish an asset → submit a requirement → receive eligible SmartMatch results → submit a request → process the permitted owner decision → confirm allocation → verify that remaining availability is correct.
 
-- Use semantic HTML landmarks and correctly ordered headings.
-- Provide labels and instructions for every form control.
-- Ensure all interactive workflows work with a keyboard.
-- Maintain visible focus indicators and logical focus order.
-- Provide meaningful accessible names for icon-only controls.
-- Use sufficient text and component contrast within the monochrome design system.
-- Associate validation errors with their fields and communicate status changes.
-- Do not rely on color alone to communicate status.
-- Respect reduced-motion preferences and avoid unnecessary animation.
-- Verify layouts at narrow mobile widths and common desktop sizes.
+### 5. Accessibility — Make every workflow usable
 
-**Evidence:** keyboard walkthroughs, accessible form labels, focus visibility, contrast checks, and responsive testing.
+Accessibility applies to the complete listing-to-booking journey, not just the landing page.
 
-### 6. Problem Statement Alignment
+- Use semantic page landmarks, logical heading order, and descriptive page titles.
+- Give every listing and requirement input a visible label and helpful instructions.
+- Ensure search, filters, forms, dialogs, and request actions work with a keyboard.
+- Maintain visible focus indicators and predictable focus order.
+- Give icon-only controls accessible names.
+- Announce form errors and request/booking status changes to assistive technology.
+- Use sufficient contrast in AssetLoop's monochrome interface and never communicate status through color alone.
+- Support narrow screens, zoom, and reduced-motion preferences.
 
-**Objective:** Ensure every major feature addresses the root challenge: underutilized assets coexist with unmet resource requirements.
+**AssetLoop accessibility gate:** a requester must be able to find a listing, enter a requirement, understand a match, and submit a request without relying on a mouse or visual-only status cues.
 
-| Root challenge | AssetLoop response | Evidence required |
+### 6. Problem Statement Alignment — Every feature must reduce idle resources
+
+AssetLoop exists to address one root problem: useful business assets remain underutilized while other organizations struggle to discover suitable resources.
+
+| Root problem | Direct AssetLoop response | How the response is validated |
 | --- | --- | --- |
-| Idle assets are difficult to put to use | RENT, SELL, and REUSE listings | Create and manage real listings |
-| Suitable supply is difficult to discover | Marketplace search and filters | Search persisted listings |
-| Business needs are unstructured | Multi-item requirements and quantities | Submit and validate requirements |
-| Search does not guarantee availability | Date- and quantity-aware SmartMatch | Matching and availability tests |
-| Manual coordination is difficult to track | Requests and owner decisions | Demonstrate status transitions |
-| Utilization is difficult to measure | Metrics derived from real records | Traceable calculations from persisted data |
+| Equipment sits idle and is difficult to offer | RENT, SELL, and REUSE asset listings | A real listing can be published with quantity, condition, location, and terms |
+| Requesters cannot easily discover existing supply | Searchable marketplace | Search returns relevant persisted listings |
+| Business requirements are fragmented or vague | Structured, multi-item requirements | A requester can specify item-level quantities and constraints |
+| Search results may not meet actual needs | Requirement-based SmartMatch | Ineligible quantity, dates, condition, or budget are filtered out |
+| Coordination happens through disconnected messages | Request review and status tracking | A request moves through valid, visible states |
+| Availability can become inaccurate after approval | Booking and inventory updates | Concurrent requests cannot allocate more than available quantity |
 
-Avoid features that do not strengthen this workflow. Do not claim verified businesses, completed transactions, emissions savings, or utilization improvements without evidence.
+Features such as payments, chat, logistics, or advanced analytics should be deferred unless they directly improve this core supply-to-demand workflow and can be implemented safely within the MVP.
+
+**Impact must be evidence-based:** measure actual listed quantities, eligible matches, requests, and confirmed allocations from real records. Do not claim completed transactions, business verification, emissions reductions, or utilization improvements without reliable evidence.
+
+### Definition of done across all six parameters
+
+A core AssetLoop workflow is ready to demonstrate only when it:
+- Solves a clearly identified asset-utilization or resource-discovery problem.
+- Uses maintainable, typed, modular implementation.
+- Validates public input and protects database operations.
+- Handles realistic data volumes without unnecessary queries.
+- Passes relevant functional, negative, and edge-case tests.
+- Remains usable with keyboard navigation and assistive technology.
+- Has implementation status and evidence documented accurately.
 
 ## MVP Scope and Status
 
