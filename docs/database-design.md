@@ -1,6 +1,6 @@
 # AssetLoop — Database Design and Security
 
-> **Status:** The core schema is applied in the AssetLoop Supabase project and tracked by `supabase/migrations/20261208043024_assetloop_core_backend_schema.sql`. The four live tables are `asset_listings`, `requirements`, `asset_requests`, and `bookings`. RLS is enabled on all four; only the server-side `service_role` has table privileges, and no `anon` or `authenticated` policies are configured.
+> **Status:** The core schema is applied in the AssetLoop Supabase project and tracked by `supabase/migrations/20261208043024_assetloop_core_backend_schema.sql`. The four live tables are `asset_listings`, `requirements`, `asset_requests`, and `bookings`. RLS is enabled on all four; the server-side `service_role` and database administrator have table privileges, while `anon` and `authenticated` have no direct table grants or policies.
 
 ## 1. Design goals
 
