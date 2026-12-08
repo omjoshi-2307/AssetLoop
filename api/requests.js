@@ -1,5 +1,5 @@
 import {
-  getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString,
+  getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString, enforceRateLimit,
   isDate, isPositiveInteger, toPublicRequest,
 } from './_lib/backend.js'
 
@@ -9,6 +9,9 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
 
   try {
+    if (!(await enforceRateLimit(req, res, {
+      scope: 'requests:post', limit: 15, windowSeconds: 60,
+    }))) return
     const body = readJsonBody(req)
     const assetId = body.assetId
     const requirementId = body.requirementId

@@ -1,7 +1,7 @@
 import {
   getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString,
   isEmail, isDate, isPositiveInteger, CATEGORIES, PATHS, REQUIREMENT_CONDITIONS,
-  createOwnerAccessKey,
+  createOwnerAccessKey, enforceRateLimit,
 } from './_lib/backend.js'
 
 const MAX_ITEMS = 20
@@ -10,6 +10,9 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
 
   try {
+    if (!(await enforceRateLimit(req, res, {
+      scope: 'requirements:post', limit: 5, windowSeconds: 60,
+    }))) return
     const body = readJsonBody(req)
     const title = cleanString(body.title, 120)
     const location = cleanString(body.location, 160)

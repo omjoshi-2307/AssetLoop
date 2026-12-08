@@ -8,7 +8,7 @@ AssetLoop is a B2B-oriented platform concept for connecting underutilized busine
 
 The three intended utilization paths are **RENT, SELL, and REUSE**.
 
-> **Project status:** The shared Supabase schema is applied and tracked in `supabase/migrations`. Vercel API routes support public marketplace reads, asset listing creation, requirement and request submission, owner request decisions, and owner-controlled rental bookings. Published assets and requester history are shared across devices; requesters retrieve their history with a one-time access key. Owner approval and date-checked rental booking creation are implemented through one-time owner capability keys. Multi-item requirements are implemented with independently matchable items and item-scoped requests. Supplier-level partial fulfilment is implemented with atomic quantity and budget checks. Rate limiting, abuse controls, and the production security review remain outstanding. Authentication is intentionally not part of this product.
+> **Project status:** The shared Supabase schema is applied and tracked in `supabase/migrations`. Vercel API routes support public marketplace reads, asset listing creation, requirement and request submission, owner request decisions, and owner-controlled rental bookings. Published assets and requester history are shared across devices; requesters retrieve their history with a one-time access key. Owner approval and date-checked rental booking creation are implemented through one-time owner capability keys. Multi-item requirements are implemented with independently matchable items and item-scoped requests. Supplier-level partial fulfilment is implemented with atomic quantity and budget checks. Endpoint-level rate limiting and abuse controls are implemented; the production security review remains outstanding. Authentication is intentionally not part of this product.
 
 ---
 
@@ -131,7 +131,7 @@ The shared listing and submission backend is connected. Asset listings persist i
 | Multi-item requirements and item-scoped requests | Implemented |
 | Partial fulfilment of one item across multiple suppliers | Implemented with per-supplier quantities and atomic aggregate approval checks |
 | Cross-device requester history | Implemented through a one-time requester access key; only its hash is stored |
-| Rate limiting and abuse prevention | Pending |
+| Endpoint-level rate limiting and abuse prevention | Implemented with atomic database-backed per-IP windows, hashed source identifiers, endpoint-specific thresholds, and HTTP 429 responses |
 | Production security review | Pending |
 
 Published asset listings are shared across devices. Requirement and request history is stored in the database and can be retrieved across devices using the one-time requester access key shown after requirement creation. Requirements created before requester keys were introduced do not have a key and are not yet recoverable through this inbox. Owner decisions are available through a bearer capability key generated at listing creation. The raw key is shown once and must be saved by the owner; only its SHA-256 hash is stored. Listings created before this capability was added have no owner key and cannot use the owner inbox until a safe recovery flow is designed. Payments, delivery, handover verification, and legal transfer are not implemented. No seeded business inventory or fabricated impact metrics are presented as real.
@@ -216,7 +216,7 @@ docs/
 - Errors must not disclose implementation details or secrets.
 - Security controls must be tested, not merely documented.
 - Validate all public input on the server, expose only allowlisted public fields, and keep privileged credentials out of browser bundles.
-- Apply Row Level Security, least-privilege grants, parameterized queries, rate limits, and database constraints to the actual data operations.
+- Apply Row Level Security, least-privilege grants, parameterized queries, endpoint-specific rate limits, and database constraints to the actual data operations. Rate-limit buckets store only a hash of the source address and endpoint scope; the database increments counters atomically.
 - Keep page components separate from domain rules and data access; share validation and state-transition logic rather than duplicating it.
 - Filter and paginate at the database layer, bound matching work, and make inventory changes atomic.
 - Test the complete listing-to-request journey, including invalid input and concurrent allocation attempts.

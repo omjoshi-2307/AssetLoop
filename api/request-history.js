@@ -1,5 +1,5 @@
 import {
-  getDatabase, sendJson, methodNotAllowed,
+  getDatabase, sendJson, methodNotAllowed, enforceRateLimit,
   verifyOwnerAccessKey, hashOwnerAccessKey,
 } from './_lib/backend.js'
 
@@ -13,6 +13,9 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') return methodNotAllowed(res, ['GET'])
 
   try {
+    if (!(await enforceRateLimit(req, res, {
+      scope: 'request-history:get', limit: 20, windowSeconds: 60,
+    }))) return
     const token = requesterToken(req)
     if (!token) return sendJson(res, 401, { error: 'A valid requester access key is required.' })
 

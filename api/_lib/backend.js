@@ -164,3 +164,63 @@ export function toPublicRequest(row) {
     createdAt: row.created_at,
   }
 }
+
+export function getClientAddress(req) {
+  const headers = req?.headers || {}
+  const realIp = headers['x-real-ip'] || headers['X-Real-IP']
+  const forwarded = headers['x-forwarded-for'] || headers['X-Forwarded-For']
+  const candidate = typeof realIp === 'string'
+    ? realIp
+    : typeof forwarded === 'string'
+      ? forwarded.split(',')[0]
+      : ''
+  return candidate.trim().slice(0, 128) || 'unknown'
+}
+
+export function createRateLimitKey(scope, address) {
+  if (typeof scope !== 'string' || !/^[a-z0-9:_-]{1,64}$/.test(scope)) {
+    throw new Error('A valid rate-limit scope is required.')
+  }
+  const source = typeof address === 'string' && address.trim() ? address.trim() : 'unknown'
+  return createHash('sha256').update(`${scope}:${source}`, 'utf8').digest('hex')
+}
+
+export async function enforceRateLimit(req, res, {
+  scope,
+  limit,
+  windowSeconds = 60,
+}, database = getDatabase()) {
+  const keyHash = createRateLimitKey(scope, getClientAddress(req))
+  let result
+  try {
+    const response = await database.rpc('consume_api_rate_limit', {
+      p_key_hash: keyHash,
+      p_limit: limit,
+      p_window_seconds: windowSeconds,
+    })
+    if (response.error) throw response.error
+    result = Array.isArray(response.data) ? response.data[0] : response.data
+    if (!result || typeof result.allowed !== 'boolean') throw new Error('Invalid rate-limit response.')
+  } catch {
+    sendJson(res, 503, { error: 'Rate limiting is temporarily unavailable. Please try again shortly.' })
+    return false
+  }
+
+  const resetAt = Date.parse(result.reset_at)
+  const retryAfter = Number.isFinite(resetAt)
+    ? Math.max(1, Math.ceil((resetAt - Date.now()) / 1000))
+    : windowSeconds
+  const remaining = Math.max(0, Number(result.remaining) || 0)
+
+  res.setHeader('RateLimit-Limit', String(limit))
+  res.setHeader('RateLimit-Remaining', String(remaining))
+  res.setHeader('RateLimit-Reset', String(retryAfter))
+
+  if (!result.allowed) {
+    res.setHeader('Retry-After', String(retryAfter))
+    sendJson(res, 429, { error: 'Too many requests. Please wait before trying again.' })
+    return false
+  }
+
+  return true
+}

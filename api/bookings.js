@@ -1,5 +1,5 @@
 import {
-  getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString,
+  getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString, enforceRateLimit,
   verifyOwnerAccessKey, hashOwnerAccessKey,
 } from './_lib/backend.js'
 
@@ -53,8 +53,14 @@ function rpcRow(data) {
 }
 
 export default async function handler(req, res) {
+  if (!['GET', 'POST', 'PATCH'].includes(req.method)) return methodNotAllowed(res, ['GET', 'POST', 'PATCH'])
+
   try {
     const db = getDatabase()
+    const rateLimit = req.method === 'GET'
+      ? { scope: 'bookings:get', limit: 60, windowSeconds: 60 }
+      : { scope: 'bookings:write', limit: 10, windowSeconds: 60 }
+    if (!(await enforceRateLimit(req, res, rateLimit, db))) return
     const owner = await authorizeOwner(db, req)
     if (!owner) return sendJson(res, 401, { error: 'A valid owner access key is required.' })
 
@@ -117,7 +123,6 @@ export default async function handler(req, res) {
       return sendJson(res, 200, { data: serializeBooking(booking) })
     }
 
-    return methodNotAllowed(res, ['GET', 'POST', 'PATCH'])
   } catch (error) {
     const message = error instanceof Error ? error.message : ''
     const status = message.includes('Request body') || message.includes('JSON') ? 400 : 500

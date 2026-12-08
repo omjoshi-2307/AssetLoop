@@ -1,5 +1,5 @@
 import {
-  getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString,
+  getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString, enforceRateLimit,
   verifyOwnerAccessKey, hashOwnerAccessKey,
 } from './_lib/backend.js'
 
@@ -28,8 +28,14 @@ async function authorizeOwner(db, req) {
 }
 
 export default async function handler(req, res) {
+  if (req.method !== 'GET' && req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST'])
+
   try {
     const db = getDatabase()
+    const rateLimit = req.method === 'GET'
+      ? { scope: 'owner-requests:get', limit: 60, windowSeconds: 60 }
+      : { scope: 'owner-requests:post', limit: 15, windowSeconds: 60 }
+    if (!(await enforceRateLimit(req, res, rateLimit, db))) return
 
     if (req.method === 'GET') {
       const owner = await authorizeOwner(db, req)
@@ -99,8 +105,6 @@ export default async function handler(req, res) {
         } : null,
       })) })
     }
-
-    if (req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST'])
 
     const body = readJsonBody(req)
     const requestId = cleanString(body.requestId, 64)

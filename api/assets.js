@@ -1,5 +1,5 @@
 import {
-  getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString,
+  getDatabase, sendJson, methodNotAllowed, readJsonBody, cleanString, enforceRateLimit,
   isEmail, isDate, isPositiveInteger, CATEGORIES, PATHS, CONDITIONS, toPublicAsset, createOwnerAccessKey,
 } from './_lib/backend.js'
 
@@ -7,7 +7,12 @@ const PUBLIC_COLUMNS = 'id,title,description,category,path,quantity,available_qu
 
 export default async function handler(req, res) {
   try {
+    if (req.method !== 'GET' && req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST'])
     const db = getDatabase()
+    const rateLimit = req.method === 'GET'
+      ? { scope: 'assets:get', limit: 120, windowSeconds: 60 }
+      : { scope: 'assets:post', limit: 5, windowSeconds: 60 }
+    if (!(await enforceRateLimit(req, res, rateLimit, db))) return
 
     if (req.method === 'GET') {
       const rawStartDate = req.query?.startDate
@@ -28,8 +33,6 @@ export default async function handler(req, res) {
       if (error) throw error
       return sendJson(res, 200, { data: (data || []).map(toPublicAsset) })
     }
-
-    if (req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST'])
 
     const body = readJsonBody(req)
     const title = cleanString(body.title, 120)
