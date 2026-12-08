@@ -168,15 +168,15 @@ export function matchRequirement(
   state: AssetLoopState,
 ): MatchResult[] {
   return state.assets
-    .filter((asset) => asset.path === requirement.path)
+    .filter((asset) => asset.path === requirement.path && asset.category === requirement.category)
     .map((asset): MatchResult => {
       const availableQuantity = getAvailableQuantity(asset, state.bookings, requirement.startDate, requirement.endDate)
       const reasons: string[] = []
       const warnings: string[] = []
       let score = 0
 
-      if (asset.category === requirement.category) { score += 30; reasons.push('Category matches') }
-      else warnings.push('Different category')
+      score += 30
+      reasons.push('Category matches')
       if (asset.location.trim().toLowerCase() === requirement.location.trim().toLowerCase()) { score += 20; reasons.push('Same location') }
       else warnings.push('Location differs')
       if (availableQuantity >= requirement.quantity) { score += 25; reasons.push('Quantity available') }
