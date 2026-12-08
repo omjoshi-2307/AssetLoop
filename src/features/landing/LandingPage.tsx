@@ -65,7 +65,6 @@ export function LandingPage() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <Link to="/app" className="hidden rounded-md px-3 py-2 text-xs font-semibold text-[#2b2b2b] transition-colors hover:bg-[#2b2b2b]/[0.08] hover:text-[#0d0d0d] sm:inline-flex">Sign in</Link>
             <Link to="/app" className={buttonVariants({ size: 'lg', className: 'h-10 rounded-md px-4 text-xs' })}>
               Open workspace <ArrowUpRight className="size-4" />
             </Link>
