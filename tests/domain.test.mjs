@@ -89,3 +89,8 @@ test('SmartMatch flags a total budget shortfall', () => {
   const results = matchRequirement({ ...requirement, budget: 500 }, { assets: [asset], requirements: [], requests: [], bookings: [] })
   assert.ok(results[0].warnings.includes('Price or currency needs review'))
 })
+
+test('SmartMatch warns when asset condition is below the requested minimum', () => {
+  const results = matchRequirement({ ...requirement, condition: 'New' }, { assets: [asset], requirements: [], requests: [], bookings: [] })
+  assert.ok(results[0].warnings.includes('Condition is below the requested minimum'))
+})
