@@ -47,7 +47,7 @@ Applied fields:
 A request references one listing and one requirement. It stores requested quantity, dates, message, status and timestamp. Server-side submission rechecks path, category, condition, quantity, currency, budget and listing availability dates. Pending requests do not reserve inventory.
 
 ### bookings
-The table includes a unique request reference, listing and requirement references, quantity, dates and status. Approved RENT requests can be converted into bookings through `public.create_booking_for_approved_request`. The function locks the listing row, rechecks the approved request and date range, sums overlapping upcoming/active bookings, and inserts at most one booking per request. A unique request reference and idempotent existing-booking check prevent duplicate creation.
+The table includes a unique request reference, listing and requirement references, quantity, dates and status. Approved RENT requests can be converted into bookings through `public.create_booking_for_approved_request`. The function locks the listing row, rechecks the approved request and date range, calculates the peak concurrent quantity of overlapping upcoming/active bookings for every day in the requested range, and inserts at most one booking per request. A unique request reference and idempotent existing-booking check prevent duplicate creation.
 
 ### Owner capability key
 - `asset_listings.owner_access_token_hash` stores a unique SHA-256 hash of a 256-bit random owner key.
@@ -90,13 +90,13 @@ RLS and SQL privileges are separate controls. The service key bypasses RLS, so e
 
 1. Quantity values must be positive integers.
 2. A request cannot allocate more than the eligible quantity.
-3. Rental date ranges use start-inclusive/end-exclusive semantics.
-4. Overlap checks must include all active confirmed reservations and applicable availability blocks.
+3. Rental date ranges use inclusive start and end dates, consistently with the request forms and booking checks.
+4. Availability is the minimum free quantity across the requested period, calculated from peak concurrent upcoming/active reservations; cancelled and completed bookings do not reserve units.
 5. Booking creation locks the affected listing row to serialize competing reservations.
 6. The database re-reads and validates listing status, request approval, path, dates, and quantity inside the transaction.
-7. It sums all overlapping upcoming/active bookings before inserting the new booking.
+7. It calculates peak concurrent reservations across the full requested date range before inserting the new booking.
 8. A unique request reference and idempotent lookup prevent duplicate booking creation.
-9. Roll back the transaction if any invariant fails. Live public availability summaries are a separate follow-up.
+9. Roll back the transaction if any invariant fails. The same database calculation powers public date-range availability and request validation.
 
 Do not rely on a client-side availability check or a sequence of independent writes.
 
@@ -106,11 +106,11 @@ Current operations and remaining work:
 
 | Operation | Required checks |
 | --- | --- |
-| GET `/api/assets` | Active listings only, bounded result set, public fields only — implemented |
+| GET `/api/assets` | Active listings only, bounded result set, public fields only; optional `startDate` and `endDate` return date-range availability — implemented |
 | POST `/api/assets` | Payload validation, field limits, category/path validation — implemented |
 | Update or close listing | Requires a scoped owner action; not implemented |
 | POST `/api/requirements` | Positive quantity, valid dates, budget/currency and contact validation — implemented |
-| POST `/api/requests` | Active listing, path/category/condition/quantity/date/currency/budget compatibility — implemented |
+| POST `/api/requests` | Active listing, path/category/condition/quantity/date/currency/budget compatibility and a fresh server-side rental availability check — implemented |
 | Owner decision | One-time owner capability, pending-state conditional update — implemented |
 | POST `/api/bookings` | Owner capability, approved RENT request, locked listing, overlapping quantity check, one booking per request — implemented |
 | GET `/api/bookings` | Owner capability, listing-scoped booking list — implemented |
@@ -146,4 +146,4 @@ Before applying a schema migration:
 - Test public reads and rejected writes using the actual deployed roles.
 - Test concurrent booking attempts and transaction rollback behavior.
 
-The current server API supports GET/POST on `/api/assets`, POST on `/api/requirements`, POST on `/api/requests`, GET/POST on `/api/owner-requests`, and GET/POST/PATCH on `/api/bookings`. Owner request and booking reads are listing-scoped by the one-time capability key. Requester-side cross-device history and live public availability recalculation remain pending.
+The current server API supports GET/POST on `/api/assets`, POST on `/api/requirements`, POST on `/api/requests`, GET/POST on `/api/owner-requests`, and GET/POST/PATCH on `/api/bookings`. Owner request and booking reads are listing-scoped by the one-time capability key. Requester-side cross-device history remains pending. Public listing reads, SmartMatch, request submission, and booking creation now use the same date-range availability calculation.
