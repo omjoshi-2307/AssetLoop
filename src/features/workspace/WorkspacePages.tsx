@@ -105,6 +105,7 @@ export function MarketplacePage() {
   const [path, setPath] = useState('')
   const [location, setLocation] = useState('')
   const results = useMemo(() => state.assets.filter((asset) =>
+    asset.quantity > 0 && asset.availableTo >= today() &&
     (!query || `${asset.title} ${asset.description}`.toLowerCase().includes(query.toLowerCase())) &&
     (!category || asset.category === category) &&
     (!path || asset.path === path) &&
@@ -239,7 +240,7 @@ export function AnalyticsPage() {
   const state = useWorkspaceState()
   const activeQuantity = state.bookings.filter((booking) => booking.status !== 'Cancelled' && booking.status !== 'Completed').reduce((sum, booking) => sum + booking.quantity, 0)
   const totalQuantity = state.assets.reduce((sum, asset) => sum + asset.quantity, 0)
-  const stats = [{ label: 'Listed assets', value: state.assets.length }, { label: 'Total units listed', value: totalQuantity }, { label: 'Reserved units', value: activeQuantity }, { label: 'Requests received', value: state.requests.length }]
+  const stats = [{ label: 'Listed assets', value: state.assets.length }, { label: 'Total units listed', value: totalQuantity }, { label: 'Reserved units', value: activeQuantity }, { label: 'Requests', value: state.requests.length }]
   return <div className="space-y-8"><PageHeading eyebrow="AssetLoop / Intelligence" title="Analytics" description="A live summary of the records saved in this browser. Figures are calculated from actual prototype activity, not sample metrics." /><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{stats.map((item) => <div key={item.label} className="border border-[#2b2b2b]/20 p-5"><p className="text-3xl font-semibold text-[#0d0d0d]">{item.value}</p><p className="mt-2 text-xs text-[#2b2b2b]">{item.label}</p></div>)}</div><section className="space-y-3"><h2 className="text-base font-semibold text-[#0d0d0d]">Utilization by path</h2>{(['RENT', 'SELL', 'REUSE'] as const).map((path) => <div key={path} className="flex items-center justify-between border-b border-[#2b2b2b]/15 py-3"><span className="text-xs font-semibold">{path}</span><span className="text-xs text-[#2b2b2b]">{state.assets.filter((asset) => asset.path === path).length} listings</span></div>)}</section></div>
 }
 
