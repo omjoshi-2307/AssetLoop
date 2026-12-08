@@ -133,6 +133,7 @@ export function getAvailableQuantity(
   endDate: string,
 ): number {
   if (startDate < asset.availableFrom || endDate > asset.availableTo) return 0
+  if (asset.storageScope === 'shared') return Math.max(0, asset.availableQuantity)
   const reserved = bookings
     .filter((booking) => booking.assetId === asset.id)
     .filter((booking) => booking.status !== 'Cancelled' && booking.status !== 'Completed')
