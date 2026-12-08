@@ -120,7 +120,7 @@ Never describe a category-only result as available. A bulk requirement may be fu
 | Overview | Summaries derived from real workflow records | Metrics trace to persisted data; empty states and calculations are tested |
 | Marketplace | Browse and filter active listings | Indexed, paginated filters return correct public records and accessible empty states |
 | My Assets | Create and manage asset listings | Shared validation rules, positive quantities, and safe server-side mutations |
-| Requirements | Submit multi-item needs | Item limits, quantities, dates, and field-level errors are validated and keyboard accessible |
+| Requirements | Submit multi-item needs | 1–20 independently defined items are persisted atomically; item limits, quantities, dates, and field-level errors are validated |
 | SmartMatch | Find and explain eligible supply | Bounded deterministic matching, clear reasons, and tests for hard constraints and no-match cases |
 | Requests | Submit and review requests | Server-validated transitions, duplicate/invalid request tests, and clear status announcements |
 | Bookings | Track approved rental allocations | Atomic availability updates and concurrency tests prevent over-allocation |
@@ -179,7 +179,7 @@ Verify each workflow with unit and integration tests, including malformed inputs
 
 The core journey is complete only when:
 1. A listing can be created with valid category, quantity, condition, location, mode, and terms.
-2. A requester can submit a multi-item requirement.
+2. A requester can submit a parent requirement containing multiple item records, each independently matchable and requestable.
 3. SmartMatch returns only eligible listings with explanations.
 4. A request can be submitted for a specific quantity and date range.
 5. The owner decision is performed through a controlled operation.
