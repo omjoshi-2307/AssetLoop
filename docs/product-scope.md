@@ -117,14 +117,14 @@ Never describe a category-only result as available. A bulk requirement may be fu
 
 | Module | Responsibility | Acceptance evidence |
 | --- | --- | --- |
-| Overview | Summaries derived from real workflow records | Metrics trace to persisted data |
-| Marketplace | Browse and filter active listings | Filters return correct records |
-| My Assets | Create and manage asset listings | Validated create/update flows |
-| Requirements | Submit multi-item needs | Quantities and dates validated |
-| SmartMatch | Find and explain eligible supply | Deterministic matching tests |
-| Requests | Submit and review requests | Correct status transitions |
-| Bookings | Track approved rental allocations | No overbooking under concurrency |
-| Analytics | Summarize actual utilization | Reproducible metric definitions |
+| Overview | Summaries derived from real workflow records | Metrics trace to persisted data; empty states and calculations are tested |
+| Marketplace | Browse and filter active listings | Indexed, paginated filters return correct public records and accessible empty states |
+| My Assets | Create and manage asset listings | Shared validation rules, positive quantities, and safe server-side mutations |
+| Requirements | Submit multi-item needs | Item limits, quantities, dates, and field-level errors are validated and keyboard accessible |
+| SmartMatch | Find and explain eligible supply | Bounded deterministic matching, clear reasons, and tests for hard constraints and no-match cases |
+| Requests | Submit and review requests | Server-validated transitions, duplicate/invalid request tests, and clear status announcements |
+| Bookings | Track approved rental allocations | Atomic availability updates and concurrency tests prevent over-allocation |
+| Analytics | Summarize actual utilization | Reproducible metrics from bounded queries, with no fabricated records |
 
 ## 7. Public workflow and owner-operation boundary
 
@@ -154,60 +154,15 @@ If a safe owner-action mechanism cannot be completed and tested, keep that opera
 11. Public responses must not disclose private contact details, action secrets, or internal operational data.
 12. Every server operation must validate identifiers and allowed state transitions.
 
-## 9. Six judging parameters
+### Implementation requirements across the workflows
 
-### Code Quality
-- Strict TypeScript domain types.
-- Separation of presentation, domain logic, data access, and server operations.
-- Reusable validation and matching modules.
-- Small, cohesive components and functions.
-- Consistent naming and error handling.
-- No dead code or misleading placeholders.
+Keep presentation components, domain calculations, data access, and server operations in separate, focused modules. Reuse typed contracts and validation rules for listings, requirement items, request states, and bookings so the same business rule cannot drift between screens.
 
-### Security
-- Untrusted-input validation at server boundaries.
-- Minimal database grants and Row Level Security on exposed tables.
-- No privileged keys in browser bundles.
-- Parameterized queries and safe output rendering.
-- Scoped owner action controls, expiry, revocation, and rate limits.
-- Database constraints for quantity, date, and state invariants.
-- Safe error messages and secret-free logs.
+Treat all submitted values as untrusted. Validate them at the server boundary, expose only the public fields needed for discovery, and protect database tables with least-privilege grants, Row Level Security, and constraints. Keep privileged credentials server-side. Sensitive owner operations must remain unavailable unless a scoped, expiring control is implemented and tested.
 
-### Efficiency
-- Index common marketplace filters and date lookups.
-- Filter and paginate at the database layer.
-- Avoid N+1 queries and over-fetching.
-- Use deterministic matching with bounded candidate sets.
-- Use transactions for inventory changes.
-- Monitor query plans and frontend bundle size.
+Marketplace filters and pagination belong in database queries. SmartMatch should evaluate a bounded candidate set, while rental approval must re-check and reserve inventory atomically. Avoid repeated full-table reads and duplicated calculations.
 
-### Testing
-- Unit tests for validation, matching, date overlap, and quantity calculations.
-- Integration tests for database constraints and server operations.
-- Concurrency tests for booking approval.
-- Negative tests for invalid payloads and expired/reused action links.
-- UI tests for empty, loading, success, and error states.
-- Reproducible lint and production build checks.
-
-### Accessibility
-- Semantic landmarks and heading hierarchy.
-- Labels and instructions for all form controls.
-- Full keyboard operation and visible focus.
-- Accessible names for icon-only controls.
-- Sufficient contrast and no color-only status indicators.
-- Programmatically associated validation messages.
-- Responsive layouts and reduced-motion support.
-
-### Problem Statement Alignment
-Every major feature must map to one of the root challenges:
-- Underutilized assets → RENT, SELL, REUSE listings.
-- Poor discovery → searchable marketplace.
-- Unstructured demand → multi-item requirements.
-- Unsuitable search results → quantity/date-aware SmartMatch.
-- Manual coordination → request and allocation tracking.
-- Unmeasured utilization → metrics based on real records.
-
-Features that do not strengthen this path should be deferred.
+Verify each workflow with unit and integration tests, including malformed inputs, invalid state transitions, empty results, date overlap, and concurrent booking attempts. The interface should use semantic structure, visible keyboard focus, labelled controls, associated validation messages, sufficient contrast, and responsive layouts. A feature is not complete merely because its page renders.
 
 ## 10. Out of scope for the first MVP
 
