@@ -74,7 +74,7 @@ export default async function handler(req, res) {
     }
 
     if (asset.status !== 'active' || asset.path !== target.path ||
-        asset.category !== target.category || quantity !== target.quantity ||
+        asset.category !== target.category || quantity > target.quantity ||
         quantity > availableQuantity || !meetsCondition || !withinBudget ||
         asset.currency.trim() !== target.currency.trim() ||
         startDate !== requirement.start_date || endDate !== requirement.end_date ||
