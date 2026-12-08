@@ -39,6 +39,7 @@ export default async function handler(req, res) {
     const requirement = requirementResult.data
 
     if (!asset || !requirement) return sendJson(res, 404, { error: 'The selected listing or requirement was not found.' })
+
     const conditionRank = { 'Needs repair': 0, Fair: 1, Good: 2, New: 3 }
     const meetsCondition = requirement.condition === 'Any' ||
       conditionRank[asset.condition] >= conditionRank[requirement.condition]
@@ -46,13 +47,24 @@ export default async function handler(req, res) {
     const withinBudget = requirement.budget === null ||
       (asset.currency.trim() === requirement.currency.trim() && totalCost <= Number(requirement.budget))
 
+    let availableQuantity = asset.available_quantity
+    if (asset.path === 'RENT') {
+      const { data, error } = await db.rpc('calculate_asset_available_quantity', {
+        p_asset_id: assetId,
+        p_start_date: startDate,
+        p_end_date: endDate,
+      })
+      if (error) throw error
+      availableQuantity = Number(data) || 0
+    }
+
     if (asset.status !== 'active' || asset.path !== requirement.path ||
         asset.category !== requirement.category || quantity !== requirement.quantity ||
-        quantity > asset.available_quantity || !meetsCondition || !withinBudget ||
+        quantity > availableQuantity || !meetsCondition || !withinBudget ||
         asset.currency.trim() !== requirement.currency.trim() ||
         startDate !== requirement.start_date || endDate !== requirement.end_date ||
         startDate < asset.available_from || endDate > asset.available_to) {
-      return sendJson(res, 409, { error: 'The listing no longer satisfies this requirement.' })
+      return sendJson(res, 409, { error: 'The listing no longer satisfies this requirement for the selected dates.' })
     }
 
     const { data, error } = await db
