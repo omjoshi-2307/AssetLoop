@@ -60,7 +60,7 @@ test('public asset serialization never exposes owner contact fields', () => {
 
 test('JSON body parser rejects missing, malformed and oversized bodies', () => {
   assert.throws(() => readJsonBody({}), /valid JSON/)
-  assert.throws(() => readJsonBody({ body: '{broken' }), SyntaxError)
+  assert.throws(() => readJsonBody({ body: '{broken' }), /valid JSON/)
   assert.throws(() => readJsonBody({ body: 'x'.repeat(20_001) }), /too large/)
   assert.deepEqual(readJsonBody({ body: { ok: true } }), { ok: true })
 })
