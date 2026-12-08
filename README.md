@@ -170,7 +170,13 @@ Vite prints the local development URL in the terminal.
 
 ### Environment
 
-Copy `.env.example` to `.env.local` for local configuration. The Vercel API routes require `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in the server environment. Set these in Vercel Project Settings → Environment Variables for Preview and Production. The secret key must never use a `VITE_*` name or appear in browser code.\n\n`npm run dev` starts the Vite frontend only; `/api/*` routes require the Vercel Functions runtime (for example, `vercel dev`) or a deployed Vercel environment.
+Copy `.env.example` to `.env.local` and provide the four values documented in [the deployment guide](docs/deployment.md). The two `VITE_*` values are public browser configuration; `SUPABASE_SECRET_KEY` is server-only and must never appear in browser code.
+
+`npm run dev` starts the Vite frontend only. The `/api/*` routes require the Vercel Functions runtime (for example, `vercel dev`) or a deployed Vercel environment.
+
+### Deployment
+
+AssetLoop is configured for Vercel through `vercel.json`. Follow [the deployment guide](docs/deployment.md) to connect the Git repository, configure environment variables, deploy, and verify the live application.
 
 ## Repository Structure
 
