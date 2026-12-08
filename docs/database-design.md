@@ -15,48 +15,39 @@ Core requirements:
 - Keep public data separate from private operational data.
 - Avoid unrestricted browser-side mutations.
 
-## 2. Proposed core entities
+## 2. Applied core entities
 
 | Table | Purpose |
 | --- | --- |
-| `asset_listings` | Publicly discoverable offer details, quantity, mode, condition, location, and terms |
-| `requirements` | Request-level location, budget, date range, and lifecycle path |
-| `requirement_items` | Required categories, specifications, and quantities |
-| `requests` | Request against a listing, including quantity and requested dates |
-| `bookings` | Confirmed rental allocation and lifecycle status |
-| `availability_blocks` | Maintenance, unavailable periods, and confirmed allocation windows |
-| `owner_action_tokens` | Hashed, scoped, expiring action secrets for sensitive owner operations |
-| `asset_events` | Append-only operational events where needed for traceability |
+| `asset_listings` | Shared offer details, quantity, utilization path, condition, location, price, availability and private owner contact fields |
+| `requirements` | Single-category demand, quantity, condition, location, budget, currency, dates and private requester contact fields |
+| `asset_requests` | A pending request connecting one listing to one requirement |
+| `bookings` | Reserved allocation record; the table exists but no booking API is enabled |
 
-The applied schema is intentionally limited to the four core tables. Multi-item requirement tables, owner-action tokens, availability blocks and event history are not implemented.
+Multi-item requirement items, owner-action tokens, availability blocks and event history are not implemented.
 
 ## 3. Core field and constraint guidance
 
 ### asset_listings
-Suggested fields:
+Applied fields:
 - `id` UUID primary key.
-- `title`, `description`, `category_slug`.
-- `listing_path` constrained to RENT, SELL, or REUSE.
-- `condition_grade` constrained to supported values.
-- `quantity_offered` positive integer.
-- `rate_amount`, `rate_unit`, and `currency` where applicable.
-- `public_city`, `public_region`, `public_country`.
-- `available_from`, `available_until` where applicable.
-- `status` constrained to draft, active, paused, or closed.
-- `created_at`, `updated_at`.
+- `title`, `description`, `category`, `path`.
+- `quantity`, `available_quantity`, `condition`, `location`.
+- `price` numeric(12,2), `currency` character(3).
+- `available_from`, `available_to`, `status`, `created_at`.
+- `contact_name`, `contact_email` are stored privately and omitted from public API responses.
 
-Do not store private action secrets in this table. Public responses must not include private contact data or internal notes.
+### requirements
+Applied fields:
+- `title`, `category`, `path`, `quantity`, `condition`.
+- `location`, optional `budget`, `currency`, `start_date`, `end_date`.
+- `notes`, `requester_name`, `requester_email`, `created_at`.
 
-### requirements and requirement_items
-A requirement stores shared constraints such as requested path, date range, location, budget, and currency. Each requirement item stores its category, specification constraints, minimum condition, and required quantity.
+### asset_requests
+A request references one listing and one requirement. It stores requested quantity, dates, message, status and timestamp. Server-side submission rechecks path, category, condition, quantity, currency, budget and listing availability dates. Pending requests do not reserve inventory.
 
-Use positive-quantity checks and valid date constraints. Keep currency explicit; do not compare prices across currencies without a defined exchange-rate source and policy.
-
-### requests
-A request references a listing and, where applicable, a requirement item. Store requested quantity, dates, status, and timestamps. Enforce allowed status values and legal transitions.
-
-### bookings and availability_blocks
-A confirmed rental must have a corresponding allocation record. Use database constraints and a transaction so a booking cannot exist without the quantity and date reservation being applied consistently.
+### bookings
+The table includes a unique request reference, listing and requirement references, quantity, dates and status. No booking-creation endpoint or atomic inventory allocation function is currently enabled.
 
 ### owner_action_tokens
 Suggested fields:
@@ -89,15 +80,14 @@ Prefer a narrow public view or server endpoint over broad table access.
 
 ## 5. Applied database privileges and RLS
 
-- Enable Row Level Security on every table in an exposed schema.
-- Grant only the minimum SELECT access needed for public discovery.
-- Revoke direct public INSERT, UPDATE, and DELETE on capacity-sensitive and private tables.
-- Route writes through server-side operations with strict payload validation.
-- Do not expose privileged database credentials in browser code.
-- Use explicit column allowlists for public responses.
-- Review grants, policies, views, and function execution permissions before deployment.
+- RLS is enabled on all four applied tables.
+- No `anon` or `authenticated` policies are present.
+- Table privileges are granted to `service_role`; browser roles have no direct table grants.
+- Current reads and writes pass through Vercel Functions using a server-side Supabase secret key.
+- The public asset response uses an explicit column allowlist and omits owner contact details.
+- Privileged credentials are never included in browser code.
 
-RLS and SQL privileges are separate controls. A policy does not replace the need for correct grants, and a grant does not replace row-level restrictions.
+RLS and SQL privileges are separate controls. The service key bypasses RLS, so every server route using it must validate its input and return only fields intended for the caller.
 
 ## 6. Atomic inventory rules
 
@@ -115,18 +105,18 @@ Do not rely on a client-side availability check or a sequence of independent wri
 
 ## 7. Server operation contracts
 
-Planned narrow server operations:
+Current operations and remaining work:
 
 | Operation | Required checks |
 | --- | --- |
-| Public listing search | Allowlisted filters, bounded pagination, public fields only |
-| Create listing | Payload schema, field limits, category/path validation, abuse controls |
-| Update or close listing | Valid scoped owner action, allowed fields, expiry/replay checks |
-| Submit requirement | Item count limits, positive quantities, valid dates, budget/currency validation |
-| Submit request | Listing active, requested quantity valid, date and path compatibility |
-| Owner decision | Scoped action secret, permitted transition, current request state |
-| Confirm rental | Atomic availability re-check and reservation transaction |
-| Public match results | Only eligible listing data and safe match explanations |
+| GET `/api/assets` | Active listings only, bounded result set, public fields only — implemented |
+| POST `/api/assets` | Payload validation, field limits, category/path validation — implemented |
+| Update or close listing | Requires a scoped owner action; not implemented |
+| POST `/api/requirements` | Positive quantity, valid dates, budget/currency and contact validation — implemented |
+| POST `/api/requests` | Active listing, path/category/condition/quantity/date/currency/budget compatibility — implemented |
+| Owner decision | Scoped owner action, permitted transition and current request state — not implemented |
+| Confirm rental | Atomic availability re-check and reservation transaction — not implemented |
+| Public match results | SmartMatch runs in the browser using shared listing data; no server match endpoint |
 
 Every operation should have explicit request and response schemas. Reject unknown or immutable fields rather than silently accepting them.
 
