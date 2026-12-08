@@ -1,6 +1,7 @@
 import type {
   AssetListing,
   AssetRequest,
+  Booking,
   Requirement,
 } from './domain'
 
@@ -23,7 +24,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export type NewAsset = Omit<AssetListing, 'id' | 'availableQuantity' | 'createdAt' | 'storageScope'>
-export interface OwnerRequest extends AssetRequest { requester: { requirementTitle: string; location: string; name: string; email: string; notes: string } | null }
+export interface OwnerRequest extends AssetRequest { requester: { requirementTitle: string; location: string; name: string; email: string; notes: string } | null; bookingId: string | null; bookingEligible: boolean }
+export interface OwnerBooking extends Booking { requester: { requirementTitle: string; location: string; name: string; email: string } | null }
 export type NewRequirement = Omit<Requirement, 'id' | 'createdAt'>
 export type NewAssetRequest = Omit<AssetRequest, 'id' | 'status' | 'createdAt'>
 
@@ -75,6 +77,31 @@ export async function decideOwnerRequest(ownerAccessKey: string, requestId: stri
     method: 'POST',
     headers: { Authorization: `Bearer ${ownerAccessKey}` },
     body: JSON.stringify({ requestId, decision }),
+  })
+  return result.data
+}
+
+export async function createOwnerBooking(ownerAccessKey: string, requestId: string): Promise<OwnerBooking> {
+  const result = await request<{ data: OwnerBooking }>('/api/bookings', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${ownerAccessKey}` },
+    body: JSON.stringify({ requestId }),
+  })
+  return result.data
+}
+
+export async function fetchOwnerBookings(ownerAccessKey: string): Promise<OwnerBooking[]> {
+  const result = await request<{ data: OwnerBooking[] }>('/api/bookings', {
+    headers: { Authorization: `Bearer ${ownerAccessKey}` },
+  })
+  return result.data
+}
+
+export async function updateOwnerBooking(ownerAccessKey: string, bookingId: string, status: 'active' | 'completed' | 'cancelled'): Promise<OwnerBooking> {
+  const result = await request<{ data: OwnerBooking }>('/api/bookings', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${ownerAccessKey}` },
+    body: JSON.stringify({ bookingId, status }),
   })
   return result.data
 }
