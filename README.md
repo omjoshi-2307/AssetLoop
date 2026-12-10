@@ -257,7 +257,23 @@ The GitHub Actions workflow runs these checks on pushes and pull requests target
 ---
 
 <div align="center">
-  <sub><strong>ASSETLOOP</strong> · Discover better use for what already exists.</sub>
+  <img src="https://raw.githubusercontent.com/omjoshi-2307/AssetLoop/main/assets/readme/hero.svg" width="100%" alt="AssetLoop — Discover better use for what already exists." />
+  <br/><br/>
+  <strong>ASSETLOOP</strong>
   <br/>
-  <sub>RENT · SELL · REUSE</sub>
+  <sub>Discover better use for what already exists.</sub>
+  <br/><br/>
+  <a href="https://assetloop-platform.vercel.app/">LIVE DEMO</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/omjoshi-2307/AssetLoop">SOURCE CODE</a>
+  &nbsp;·&nbsp;
+  <a href="docs/architecture.md">ARCHITECTURE</a>
+  &nbsp;·&nbsp;
+  <a href="LICENSE">MIT LICENSE</a>
+  <br/><br/>
+  <sub>Built with React · TypeScript · Vercel · Supabase</sub>
+  <br/>
+  <sub>RENT &nbsp;·&nbsp; SELL &nbsp;·&nbsp; REUSE</sub>
+  <br/><br/>
+  <sub>© 2026 Om Arun Joshi. Released under the MIT License.</sub>
 </div>
