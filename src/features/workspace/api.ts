@@ -42,9 +42,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     })
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error('The request was cancelled before the server responded.')
+      throw new Error('The request was cancelled before the server responded.', { cause: error })
     }
-    throw new Error('The server could not be reached. Check your connection and try again.')
+    throw new Error('The server could not be reached. Check your connection and try again.', { cause: error })
   }
 
   return parseApiResponse<T>(response)
