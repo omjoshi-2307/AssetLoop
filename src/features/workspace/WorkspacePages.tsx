@@ -39,7 +39,7 @@ export function SettingsPage() {
     ready: 'Browser storage is available.',
     migrated: 'Older workspace data was migrated to the current storage format.',
     recovered: 'Some invalid cached records were skipped. The remaining valid records are available.',
-    corrupt: 'Stored workspace data could not be read. Export or clear the cache before continuing to avoid overwriting a recoverable copy.',
+    corrupt: 'Stored workspace data could not be read. Avoid saving new records until you have reviewed the situation; clearing the cache will discard unreadable local data.',
     unavailable: 'Browser storage is unavailable. Changes may not persist after this session.',
   }
 
