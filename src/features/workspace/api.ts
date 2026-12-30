@@ -225,3 +225,30 @@ export async function rotateManagedAssetKey(ownerAccessKey: string): Promise<str
   })
   return result.ownerAccessKey
 }
+
+export interface NotificationRecord {
+  id: string
+  type: string
+  title: string
+  message: string
+  createdAt: string
+  readAt: string | null
+  requestId: string | null
+  bookingId: string | null
+}
+
+export async function fetchNotifications(accessKey: string): Promise<NotificationRecord[]> {
+  const result = await request<{ data: NotificationRecord[] }>('/api/notifications', {
+    headers: { Authorization: `Bearer ${accessKey}` },
+  })
+  return result.data
+}
+
+export async function markNotificationRead(accessKey: string, notificationId: string): Promise<NotificationRecord> {
+  const result = await request<{ data: NotificationRecord }>('/api/notifications', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${accessKey}` },
+    body: JSON.stringify({ notificationId }),
+  })
+  return result.data
+}
