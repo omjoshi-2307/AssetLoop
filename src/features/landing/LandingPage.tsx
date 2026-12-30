@@ -181,6 +181,9 @@ export function LandingPage() {
 
   return (
     <main className="min-h-svh overflow-hidden bg-background text-foreground">
+      <a href="#main-content" className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+        Skip to main content
+      </a>
       <header className="relative z-30 border-b border-border/80 bg-background/95">
         <div className="mx-auto flex min-h-[76px] max-w-[1440px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
           <Link to="/" aria-label="AssetLoop home" className="shrink-0">
@@ -231,7 +234,7 @@ export function LandingPage() {
         </div>
       </header>
 
-      <section className="relative isolate border-b border-border">
+      <section id="main-content" tabIndex={-1} className="relative isolate border-b border-border">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
           <div className="absolute -right-32 top-0 size-[34rem] rounded-full border border-border/70" />
           <div className="absolute -right-16 top-16 size-[25rem] rounded-full border border-border/60" />
