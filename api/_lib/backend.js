@@ -121,6 +121,7 @@ export function toPublicAsset(row) {
     location: row.location,
     price: Number(row.price),
     currency: row.currency.trim(),
+    priceUnit: row.price_unit || (row.path === 'RENT' ? 'per_booking' : 'per_unit'),
     availableFrom: row.available_from,
     availableTo: row.available_to,
     contactName: '',
