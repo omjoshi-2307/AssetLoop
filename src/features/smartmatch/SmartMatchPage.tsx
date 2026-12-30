@@ -168,9 +168,11 @@ export function SmartMatchPage() {
     const unitPeriodCost = estimateAssetCost(match.asset, 1, requirement?.startDate ?? item.id, requirement?.endDate ?? item.id)
     const budgetCap = item.budget === null
       ? remaining
-      : unitPeriodCost > 0 && match.asset.currency === item.currency
-        ? Math.floor(item.budget / unitPeriodCost)
-        : item.budget === 0 && unitPeriodCost === 0 ? remaining : 0
+      : match.asset.currency !== item.currency
+        ? 0
+        : unitPeriodCost === 0
+          ? remaining
+          : Math.max(0, Math.floor(item.budget / unitPeriodCost))
     return Math.max(0, Math.min(match.availableQuantity, remaining, budgetCap, match.maxAffordableQuantity))
   }
 
