@@ -6,10 +6,10 @@ import { APP_ROUTES } from '@/config/navigation'
 import { LandingPage } from '@/features/landing/LandingPage'
 import { OverviewPage } from '@/features/dashboard/OverviewPage'
 import { AssetsPage } from '@/features/assets/AssetsPage'
+import { MarketplacePage } from '@/features/marketplace/MarketplacePage'
 import {
   AnalyticsPage,
   BookingsPage,
-  MarketplacePage,
   RequestsPage,
   SettingsPage,
   SmartMatchPage,
