@@ -16,6 +16,8 @@ import {
   type UtilizationPath,
 } from '@/features/workspace/domain'
 import { fetchSharedAssets } from '@/features/workspace/api'
+import { localDateString } from '@/lib/dates'
+import { formatCurrency as formatMoney } from '@/lib/format'
 import {
   updateWorkspaceState,
   useWorkspaceBackendStatus,
@@ -35,23 +37,6 @@ type SortOrder = 'recent' | 'name' | 'quantity'
 
 const controlClass = 'h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 const quietButtonClass = 'inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50'
-
-function localDateValue(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
-
-function formatMoney(value: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: 0,
-    }).format(value)
-  } catch {
-    return `${currency} ${value.toLocaleString()}`
-  }
-}
 
 function availabilityFor(asset: AssetListing, today: string): 'available' | 'upcoming' | 'allocated' | 'ended' {
   if (asset.availableFrom > today) return 'upcoming'
@@ -138,12 +123,12 @@ export function MarketplacePage() {
   const [view, setView] = useState<MarketplaceView>('grid')
   const [refreshing, setRefreshing] = useState(false)
   const [notice, setNotice] = useState('')
-  const [dateStart, setDateStart] = useState(localDateValue())
-  const [dateEnd, setDateEnd] = useState(localDateValue())
-  const [appliedDateStart, setAppliedDateStart] = useState(localDateValue())
-  const [appliedDateEnd, setAppliedDateEnd] = useState(localDateValue())
+  const [dateStart, setDateStart] = useState(localDateString())
+  const [dateEnd, setDateEnd] = useState(localDateString())
+  const [appliedDateStart, setAppliedDateStart] = useState(localDateString())
+  const [appliedDateEnd, setAppliedDateEnd] = useState(localDateString())
 
-  const today = localDateValue()
+  const today = localDateString()
   const publicListings = useMemo(
     () => state.assets.filter((asset) =>
       asset.storageScope !== 'local' &&
