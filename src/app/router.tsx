@@ -5,9 +5,9 @@ import { RoutePlaceholder } from '@/components/layout/RoutePlaceholder'
 import { APP_ROUTES } from '@/config/navigation'
 import { LandingPage } from '@/features/landing/LandingPage'
 import { OverviewPage } from '@/features/dashboard/OverviewPage'
+import { AssetsPage } from '@/features/assets/AssetsPage'
 import {
   AnalyticsPage,
-  AssetsPage,
   BookingsPage,
   MarketplacePage,
   RequestsPage,
