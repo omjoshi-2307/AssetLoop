@@ -29,17 +29,19 @@ export function Field({
   label,
   children,
   error,
+  errorId,
 }: {
   label: string
   children: ReactNode
   error?: string
+  errorId?: string
 }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
       {label}
       {children}
       {error ? (
-        <span className="text-[11px] font-medium normal-case tracking-normal text-foreground" role="alert">
+        <span id={errorId} className="text-[11px] font-medium normal-case tracking-normal text-foreground" role="alert" aria-live="polite">
           {error}
         </span>
       ) : null}
