@@ -31,6 +31,8 @@ import {
 } from '@/features/workspace/domain'
 import { createAssetListing, fetchSharedAssets } from '@/features/workspace/api'
 import { updateWorkspaceState, useWorkspaceBackendStatus, useWorkspaceState } from '@/features/workspace/store'
+import { localDateString } from '@/lib/dates'
+import { formatCurrency as formatMoney } from '@/lib/format'
 
 type InventoryView = 'grid' | 'list'
 type AvailabilityFilter = 'all' | 'available' | 'scheduled' | 'allocated' | 'ended'
@@ -54,16 +56,8 @@ type AssetForm = {
 const inputClass = 'h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 const selectClass = inputClass
 
-function localDateValue(): string {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
 function emptyForm(): AssetForm {
-  const today = localDateValue()
+  const today = localDateString()
   return {
     title: '',
     description: '',
@@ -79,18 +73,6 @@ function emptyForm(): AssetForm {
     availableTo: today,
     contactName: '',
     contactEmail: '',
-  }
-}
-
-function formatMoney(value: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: 0,
-    }).format(value)
-  } catch {
-    return `${currency} ${value.toLocaleString()}`
   }
 }
 
@@ -202,7 +184,7 @@ export function AssetsPage() {
   const [view, setView] = useState<InventoryView>('grid')
   const [sort, setSort] = useState('recent')
 
-  const today = localDateValue()
+  const today = localDateString()
   const assets = state.assets
   const availableUnits = assets.reduce((total, asset) => total + Math.max(0, asset.availableQuantity), 0)
   const totalUnits = assets.reduce((total, asset) => total + asset.quantity, 0)

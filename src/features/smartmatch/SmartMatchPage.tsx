@@ -8,22 +8,12 @@ import {
 import { updateWorkspaceState, useWorkspaceState } from '@/features/workspace/store'
 import { Empty, Field, Notice, PageHeading, Status } from '@/components/workspace/WorkspacePrimitives'
 import { fetchSharedAssets, createRequirementRecord, createAssetRequest, fetchRequesterHistory, type RequesterHistoryRequest } from '@/features/workspace/api'
+import { localDateString } from '@/lib/dates'
+import { formatCurrency as formatMoney } from '@/lib/format'
 
 const fieldClass = 'h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 const buttonClass = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-xs font-semibold text-background transition-colors hover:bg-foreground/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50'
 const quietButtonClass = 'inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50'
-
-function formatMoney(value: number, currency: string) {
-  try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(value)
-  } catch {
-    return `${currency} ${value.toLocaleString()}`
-  }
-}
-function today() {
-  const date = new Date()
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
 
 export function SmartMatchPage() {
   const state = useWorkspaceState()
@@ -37,7 +27,7 @@ export function SmartMatchPage() {
   const [serverHistoryReady, setServerHistoryReady] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [form, setForm] = useState({
-    title: '', location: '', startDate: today(), endDate: today(), notes: '',
+    title: '', location: '', startDate: localDateString(), endDate: localDateString(), notes: '',
     requesterName: '', requesterEmail: '',
     items: [{ label: 'Primary item', category: 'Computing equipment' as AssetCategory, path: 'RENT' as UtilizationPath, quantity: '1', condition: 'Any' as AssetCondition | 'Any', budget: '', currency: 'INR' }],
   })
