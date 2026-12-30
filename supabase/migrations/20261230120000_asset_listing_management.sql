@@ -19,6 +19,7 @@ grant all privileges on table public.asset_listing_events to service_role;
 
 create or replace function public.update_owner_asset_listing(
   p_asset_id uuid,
+  p_expected_token_hash text,
   p_title text,
   p_description text,
   p_category text,
@@ -49,6 +50,10 @@ begin
 
   if not found then
     raise exception using errcode = 'P0001', message = 'Listing not found.';
+  end if;
+
+  if v_asset.owner_access_token_hash is distinct from p_expected_token_hash then
+    raise exception using errcode = 'P0001', message = 'The owner key is no longer valid.';
   end if;
 
   if p_title is null or char_length(btrim(p_title)) not between 3 and 120
@@ -142,6 +147,7 @@ $function$;
 
 create or replace function public.rotate_owner_asset_key(
   p_asset_id uuid,
+  p_expected_token_hash text,
   p_new_token_hash text
 )
 returns void
@@ -154,27 +160,29 @@ begin
     raise exception using errcode = 'P0001', message = 'A valid owner-key hash is required.';
   end if;
 
-  perform 1 from public.asset_listings where id = p_asset_id for update;
+  perform 1 from public.asset_listings
+  where id = p_asset_id and owner_access_token_hash = p_expected_token_hash
+  for update;
   if not found then
-    raise exception using errcode = 'P0001', message = 'Listing not found.';
+    raise exception using errcode = 'P0001', message = 'The owner key is no longer valid.';
   end if;
 
   update public.asset_listings
   set owner_access_token_hash = p_new_token_hash
-  where id = p_asset_id;
+  where id = p_asset_id and owner_access_token_hash = p_expected_token_hash;
 
   insert into public.asset_listing_events (asset_id, event_type, changed_fields)
   values (p_asset_id, 'owner_key_rotated', array['owner_access_key']);
 end;
 $function$;
 
-revoke all on function public.update_owner_asset_listing(uuid, text, text, text, text, text, numeric, text, date, date, text)
+revoke all on function public.update_owner_asset_listing(uuid, text, text, text, text, text, text, numeric, text, date, date, text)
   from public, anon, authenticated;
-revoke all on function public.rotate_owner_asset_key(uuid, text)
+revoke all on function public.rotate_owner_asset_key(uuid, text, text)
   from public, anon, authenticated;
-grant execute on function public.update_owner_asset_listing(uuid, text, text, text, text, text, numeric, text, date, date, text)
+grant execute on function public.update_owner_asset_listing(uuid, text, text, text, text, text, text, numeric, text, date, date, text)
   to service_role;
-grant execute on function public.rotate_owner_asset_key(uuid, text)
+grant execute on function public.rotate_owner_asset_key(uuid, text, text)
   to service_role;
 
      or p_available_from is null or p_available_to is null or p_available_to < p_available_from
