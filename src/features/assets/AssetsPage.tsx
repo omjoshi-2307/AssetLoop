@@ -1,6 +1,5 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import {
-  Boxes,
   Check,
   ClipboardCopy,
   Grid2X2,
@@ -52,8 +51,6 @@ type AssetForm = {
 
 const inputClass = 'h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 const selectClass = inputClass
-const buttonClass = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50'
-const quietButtonClass = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50'
 
 function localDateValue(): string {
   const now = new Date()
@@ -208,7 +205,7 @@ export function AssetsPage() {
   const activeListings = assets.filter((asset) => availabilityOf(asset, today) === 'available').length
   const scheduledListings = assets.filter((asset) => availabilityOf(asset, today) === 'scheduled').length
 
-  const filteredAssets = useMemo(() => {
+  const filteredAssets = (() => {
     const normalizedQuery = query.trim().toLocaleLowerCase()
     return assets
       .filter((asset) => {
@@ -230,7 +227,7 @@ export function AssetsPage() {
         if (sort === 'price-low') return a.price - b.price
         return b.createdAt.localeCompare(a.createdAt)
       })
-  }, [assets, query, category, path, availability, today, sort])
+  })()
 
   const hasFilters = Boolean(query || category || path || availability !== 'all')
 
