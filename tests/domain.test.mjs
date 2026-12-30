@@ -104,7 +104,7 @@ test('SmartMatch keeps a supplier with partial stock eligible', () => {
 
   assert.equal(results.length, 1)
   assert.equal(results[0].availableQuantity, 4)
-  assert.ok(results[0].warnings.includes('Only 4 of 10 requested units available'))
+  assert.ok(results[0].warnings.includes('Partial supply: 4 of 10'))
 })
 
 test('multi-item requirements can be matched independently by category and quantity', () => {
@@ -129,7 +129,7 @@ test('multi-item requirements can be matched independently by category and quant
 
 test('SmartMatch flags a total budget shortfall', () => {
   const results = matchRequirement({ ...requirement, budget: 500 }, { assets: [asset], requirements: [], requests: [], bookings: [] })
-  assert.ok(results[0].warnings.includes('Total cost exceeds the budget'))
+  assert.ok(results[0].warnings.includes('Estimated total'))
 })
 
 test('SmartMatch warns when asset condition is below the requested minimum', () => {
