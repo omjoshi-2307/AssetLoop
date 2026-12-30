@@ -11,8 +11,8 @@ import {
   type RequirementItem,
   type AssetListing,
   type AssetRequest,
-} from './domain'
-import { fetchSharedAssets } from './api'
+} from './domain.ts'
+import { fetchSharedAssets } from './api.ts'
 
 const STORAGE_KEY = 'assetloop.workspace.v2'
 const LEGACY_STORAGE_KEY = 'assetloop.workspace.v1'
