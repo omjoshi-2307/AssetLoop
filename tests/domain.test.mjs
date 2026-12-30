@@ -89,7 +89,7 @@ test('SmartMatch ranks a listing that satisfies the full requirement', () => {
   const results = matchRequirement(requirement, { assets: [asset], requirements: [requirement], requests: [], bookings: [] })
   assert.equal(results.length, 1)
   assert.equal(results[0].score, 100)
-  assert.ok(results[0].reasons.includes('Quantity available'))
+  assert.ok(results[0].reasons.includes('Full requested quantity is available for these dates'))
 })
 
 test('SmartMatch keeps a supplier with partial stock eligible', () => {
@@ -104,7 +104,7 @@ test('SmartMatch keeps a supplier with partial stock eligible', () => {
 
   assert.equal(results.length, 1)
   assert.equal(results[0].availableQuantity, 4)
-  assert.ok(results[0].warnings.includes('Partial supply: 4 of 10'))
+  assert.ok(results[0].warnings.some((warning) => warning.startsWith('Partial supply: 4 of 10')))
 })
 
 test('multi-item requirements can be matched independently by category and quantity', () => {
@@ -121,15 +121,15 @@ test('multi-item requirements can be matched independently by category and quant
   assert.equal(laptopMatches[0].asset.id, 'asset-laptop')
   assert.ok(projectorMatches.every((match) => match.asset.category === 'Audio-visual equipment'))
   assert.ok(laptopMatches.every((match) => match.asset.category === 'Computing equipment'))
-  assert.ok(projectorMatches[0].reasons.includes('Category matches'))
-  assert.ok(laptopMatches[0].reasons.includes('Category matches'))
+  assert.ok(projectorMatches[0].reasons.includes('Category and utilization path match'))
+  assert.ok(laptopMatches[0].reasons.includes('Category and utilization path match'))
   assert.equal(projectorMatches[0].availableQuantity, 5)
   assert.equal(laptopMatches[0].availableQuantity, 5)
 })
 
 test('SmartMatch flags a total budget shortfall', () => {
   const results = matchRequirement({ ...requirement, budget: 500 }, { assets: [asset], requirements: [], requests: [], bookings: [] })
-  assert.ok(results[0].warnings.includes('Estimated total'))
+  assert.ok(results[0].warnings.some((warning) => warning.startsWith('Estimated total')))
 })
 
 test('SmartMatch warns when asset condition is below the requested minimum', () => {
@@ -139,7 +139,7 @@ test('SmartMatch warns when asset condition is below the requested minimum', () 
 
 test('SmartMatch rejects currency mismatches before request submission', () => {
   const results = matchRequirement({ ...requirement, budget: null, currency: 'USD' }, { assets: [asset], requirements: [], requests: [], bookings: [] })
-  assert.ok(results[0].warnings.includes('Currency differs'))
+  assert.ok(results[0].warnings.some((warning) => warning.startsWith('Currency differs')))
 })
 
 test('rental pricing counts inclusive days and rounds weekly and 30-day periods up', () => {
@@ -165,4 +165,14 @@ test('SmartMatch retains ineligible suppliers and explains zero availability or 
   assert.equal(results.length, 1)
   assert.equal(results[0].eligibility, 'ineligible')
   assert.ok(results[0].warnings.some((warning) => warning.includes('dates')))
+})
+
+test('zero-cost REUSE listings remain affordable when a budget is specified', () => {
+  const freeReuse = { ...asset, path: 'REUSE', price: 0, priceUnit: 'per_unit' }
+  const reuseRequirement = { ...requirement, path: 'REUSE', budget: 1000, quantity: 3 }
+  const results = matchRequirement(reuseRequirement, {
+    assets: [freeReuse], requirements: [], requests: [], bookings: [],
+  })
+  assert.equal(results[0].eligibility, 'eligible')
+  assert.equal(results[0].maxAffordableQuantity, 3)
 })

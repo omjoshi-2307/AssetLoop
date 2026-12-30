@@ -11,8 +11,8 @@ import {
   type RequirementItem,
   type AssetListing,
   type AssetRequest,
-} from './domain'
-import { fetchSharedAssets } from './api'
+} from './domain.ts'
+import { fetchSharedAssets } from './api.ts'
 
 const STORAGE_KEY = 'assetloop.workspace.v2'
 const LEGACY_STORAGE_KEY = 'assetloop.workspace.v1'
@@ -58,9 +58,9 @@ function normalizeAsset(value: unknown): AssetListing | null {
       !isText(value.description) || !ASSET_CATEGORIES.includes(value.category as typeof ASSET_CATEGORIES[number]) ||
       !UTILIZATION_PATHS.includes(path as typeof UTILIZATION_PATHS[number]) ||
       !Number.isSafeInteger(value.quantity) || Number(value.quantity) < 1 ||
-      !Number.isSafeInteger(value.availableQuantity) || Number(value.availableQuantity) < 0 ||
+      !Number.isSafeInteger(value.availableQuantity) || Number(value.availableQuantity) < 0 || Number(value.availableQuantity) > Number(value.quantity) ||
       !['New', 'Good', 'Fair', 'Needs repair'].includes(String(value.condition)) ||
-      !isText(value.location) || !Number.isFinite(value.price) ||
+      !isText(value.location) || !Number.isFinite(value.price) || Number(value.price) < 0 || (path === 'RENT' && Number(value.price) <= 0) ||
       !isCurrency(value.currency) || !isDate(value.availableFrom) ||
       !isDate(value.availableTo) || value.availableTo < value.availableFrom ||
       !isText(value.createdAt)) return null
@@ -123,8 +123,9 @@ function normalizeRequirement(value: unknown): Requirement | null {
       !isText(value.location) || !(value.budget === null || (typeof value.budget === 'number' && Number.isFinite(value.budget) && value.budget >= 0)) ||
       !isCurrency(value.currency) || !isDate(value.startDate) || !isDate(value.endDate) ||
       value.endDate < value.startDate || !isText(value.notes) ||
-      !isText(value.requesterName) || !isText(value.requesterEmail) || !isText(value.createdAt)) return null
+      !isText(value.requesterName) || !isText(value.requesterEmail) || (!value.requesterEmail.includes('@') || !value.requesterEmail.split('@')[1]?.includes('.')) || !isText(value.createdAt)) return null
 
+  if (Array.isArray(value.items) && (value.items.length < 1 || value.items.length > 20)) return null
   const items = Array.isArray(value.items)
     ? value.items.map(normalizeRequirementItem).filter((item): item is RequirementItem => item !== null)
     : undefined

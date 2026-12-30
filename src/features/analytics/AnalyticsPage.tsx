@@ -1,4 +1,4 @@
-import { BarChart3, Boxes, CalendarClock, Layers3, PackageCheck, type LucideIcon } from 'lucide-react'
+import { Boxes, CalendarClock, Layers3, PackageCheck, type LucideIcon } from 'lucide-react'
 import { PageHeading, Status } from '@/components/workspace/WorkspacePrimitives'
 import { useWorkspaceState } from '@/features/workspace/store'
 import type { AssetCategory, UtilizationPath } from '@/features/workspace/domain'

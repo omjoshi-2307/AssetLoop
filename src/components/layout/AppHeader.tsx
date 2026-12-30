@@ -26,7 +26,7 @@ import { fetchNotifications, markNotificationRead, type NotificationRecord } fro
 /**
  * Editorial workspace masthead.
  * Desktop keeps primary navigation in the top bar; compact screens use a drawer.
- * Notification UI remains an honest placeholder until a real notification service exists.
+ * Notifications are capability-scoped: users load a listing or requester stream with its access key.
  */
 export function AppHeader() {
   const location = useLocation()

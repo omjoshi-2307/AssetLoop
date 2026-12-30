@@ -220,9 +220,13 @@ export function matchRequirement(
       const unitPeriodCost = estimateAssetCost(asset, 1, requirement.startDate, requirement.endDate)
       const maxAffordableQuantity = requirement.budget === null
         ? requirement.quantity
-        : unitPeriodCost <= 0 || !currencyMatches
-          ? (requirement.budget === 0 && unitPeriodCost === 0 ? requirement.quantity : 0)
-          : Math.max(0, Math.floor(requirement.budget / unitPeriodCost))
+        : !currencyMatches
+          ? 0
+          : unitPeriodCost === 0
+            ? requirement.quantity
+            : unitPeriodCost < 0
+              ? 0
+              : Math.max(0, Math.floor(requirement.budget / unitPeriodCost))
       const budgetMatches = requirement.budget === null || (currencyMatches && estimatedTotal <= requirement.budget)
 
       reasons.push('Category and utilization path match')
