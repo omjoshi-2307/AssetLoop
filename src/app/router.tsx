@@ -1,8 +1,9 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { HelpCircle } from 'lucide-react'
 import { createBrowserRouter } from 'react-router-dom'
 import { RootLayout } from '@/components/layout/RootLayout'
 import { RoutePlaceholder } from '@/components/layout/RoutePlaceholder'
+import { RouteErrorBoundary } from '@/components/layout/RouteErrorBoundary'
 import { APP_ROUTES } from '@/config/navigation'
 
 const LandingPage = lazy(() => import('@/features/landing/LandingPage').then((module) => ({ default: module.LandingPage })))
@@ -24,7 +25,7 @@ function PageLoader() {
   )
 }
 
-function withSuspense(element: React.ReactNode) {
+function withSuspense(element: ReactNode) {
   return <Suspense fallback={<PageLoader />}>{element}</Suspense>
 }
 
@@ -46,7 +47,7 @@ const workspacePages = {
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: withSuspense(<LandingPage />),
+    element: <RouteErrorBoundary>{withSuspense(<LandingPage />)}</RouteErrorBoundary>,
   },
   {
     path: '/app',
