@@ -117,6 +117,7 @@ export function toPublicAsset(row) {
     path: row.path,
     quantity: row.quantity,
     availableQuantity: row.available_quantity,
+    availableNowQuantity: row.available_now_quantity ?? row.available_quantity,
     condition: row.condition,
     location: row.location,
     price: Number(row.price),

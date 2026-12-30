@@ -97,7 +97,7 @@ function formatMoney(value: number, currency: string): string {
 function availabilityOf(asset: AssetListing, today: string): AvailabilityFilter {
   if (today < asset.availableFrom) return 'scheduled'
   if (today > asset.availableTo) return 'ended'
-  if (asset.availableQuantity <= 0) return 'allocated'
+  if ((asset.availableNowQuantity ?? asset.availableQuantity) <= 0) return 'allocated'
   return 'available'
 }
 
