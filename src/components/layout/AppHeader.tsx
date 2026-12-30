@@ -186,7 +186,7 @@ export function AppHeader() {
                   type="button"
                   variant="outline"
                   size="icon"
-                  className="size-10 border-border bg-transparent text-foreground hover:bg-secondary"
+                  className="relative size-10 border-border bg-transparent text-foreground hover:bg-secondary"
                   aria-label="Open notifications"
                 />
               }
