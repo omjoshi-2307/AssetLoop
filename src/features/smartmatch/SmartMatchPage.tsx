@@ -2,12 +2,12 @@ import { useState, type FormEvent } from 'react'
 import { ArrowRight, Check, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
-  ASSET_CATEGORIES, matchRequirement, validateRequirement,
+  ASSET_CATEGORIES, estimateAssetCost, matchRequirement, priceUnitLabel, validateRequirement,
   type AssetCategory, type AssetCondition, type Requirement, type RequirementItem, type UtilizationPath,
 } from '@/features/workspace/domain'
 import { updateWorkspaceState, useWorkspaceState } from '@/features/workspace/store'
 import { Empty, Field, Notice, PageHeading, Status } from '@/components/workspace/WorkspacePrimitives'
-import { fetchSharedAssets, createRequirementRecord, createAssetRequest } from '@/features/workspace/api'
+import { fetchSharedAssets, createRequirementRecord, createAssetRequest, fetchRequesterHistory, type RequesterHistoryRequest } from '@/features/workspace/api'
 
 const fieldClass = 'h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 const buttonClass = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-xs font-semibold text-background transition-colors hover:bg-foreground/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50'
@@ -33,6 +33,8 @@ export function SmartMatchPage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState('')
   const [requesterAccessKey, setRequesterAccessKey] = useState('')
+  const [serverRequests, setServerRequests] = useState<RequesterHistoryRequest[]>([])
+  const [serverHistoryReady, setServerHistoryReady] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [form, setForm] = useState({
     title: '', location: '', startDate: today(), endDate: today(), notes: '',
@@ -102,6 +104,18 @@ export function SmartMatchPage() {
       const createdResult = await createRequirementRecord(input)
       const created = createdResult.requirement
       setRequesterAccessKey(createdResult.requesterAccessKey ?? '')
+      setServerRequests([])
+      setServerHistoryReady(false)
+      if (createdResult.requesterAccessKey) {
+        try {
+          const history = await fetchRequesterHistory(createdResult.requesterAccessKey)
+          const createdHistory = history.find((entry) => entry.id === created.id)
+          setServerRequests((createdHistory?.items || []).flatMap((item) => item.requests))
+          setServerHistoryReady(Boolean(createdHistory))
+        } catch {
+          setNotice('Requirement saved. Live requester history could not be loaded; request totals will refresh when the access key is available.')
+        }
+      }
       const dateMatchedAssets = await fetchSharedAssets(created.startDate, created.endDate)
       const localDrafts = state.assets.filter((asset) => asset.storageScope !== 'shared')
       const matchingAssets = [...dateMatchedAssets, ...localDrafts]
@@ -139,28 +153,40 @@ export function SmartMatchPage() {
     }
   }
 
+  function requestsForItem(itemId: string) {
+    if (!requirement) return []
+    if (serverHistoryReady) return serverRequests.filter((request) => request.requirementItemId === itemId)
+    return state.requests.filter((request) =>
+      request.requirementId === requirement.id && request.requirementItemId === itemId
+    )
+  }
+
   function requestedForItem(itemId: string) {
-    if (!requirement) return 0
-    return state.requests
-      .filter((request) => request.requirementId === requirement.id &&
-        request.requirementItemId === itemId &&
-        request.status !== 'Cancelled' && request.status !== 'Declined')
+    return requestsForItem(itemId)
+      .filter((request) => request.status !== 'Cancelled' && request.status !== 'Declined')
+      .reduce((total, request) => total + request.quantity, 0)
+  }
+
+  function approvedForItem(itemId: string) {
+    return requestsForItem(itemId)
+      .filter((request) => request.status === 'Approved')
       .reduce((total, request) => total + request.quantity, 0)
   }
 
   function maxRequestableQuantity(match: (typeof matches)[number]['matches'][number], item: RequirementItem) {
     const remaining = Math.max(0, item.quantity - requestedForItem(item.id))
-    const budgetCap = item.budget === null || match.asset.price <= 0 || match.asset.currency !== item.currency
+    const unitPeriodCost = estimateAssetCost(match.asset, 1, requirement?.startDate ?? item.id, requirement?.endDate ?? item.id)
+    const budgetCap = item.budget === null
       ? remaining
-      : Math.floor(item.budget / match.asset.price)
-    return Math.max(0, Math.min(match.availableQuantity, remaining, budgetCap))
+      : unitPeriodCost > 0 && match.asset.currency === item.currency
+        ? Math.floor(item.budget / unitPeriodCost)
+        : item.budget === 0 && unitPeriodCost === 0 ? remaining : 0
+    return Math.max(0, Math.min(match.availableQuantity, remaining, budgetCap, match.maxAffordableQuantity))
   }
 
   async function sendRequest(match: (typeof matches)[number]['matches'][number], item: RequirementItem, requestQuantity: number) {
     if (!requirement) return
-    const existingRequest = state.requests.find((request) =>
-      request.requirementId === requirement.id &&
-      request.requirementItemId === item.id &&
+    const existingRequest = requestsForItem(item.id).find((request) =>
       request.assetId === match.asset.id
     )
     const alreadySent = Boolean(existingRequest)
@@ -189,7 +215,19 @@ export function SmartMatchPage() {
         message: requirement.notes,
       })
       updateWorkspaceState((current) => ({ ...current, requests: [request, ...current.requests] }))
-      setNotice(`${requestQuantity} unit(s) requested for “${item.label}”. The supplier must approve the allocation before it counts as confirmed.`)
+      if (requesterAccessKey) {
+        try {
+          const history = await fetchRequesterHistory(requesterAccessKey)
+          const currentHistory = history.find((entry) => entry.id === requirement.id)
+          setServerRequests((currentHistory?.items || []).flatMap((entry) => entry.requests))
+          setServerHistoryReady(Boolean(currentHistory))
+          setNotice(`${requestQuantity} unit(s) submitted. Server-confirmed approved quantity and remaining demand have been refreshed.`)
+        } catch {
+          setNotice('The request was submitted, but the server history refresh failed. Refresh the requester history before relying on allocation totals.')
+        }
+      } else {
+        setNotice(`${requestQuantity} unit(s) requested for “${item.label}”. Supplier approval is still required; totals shown are browser-local.`)
+      }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'The request could not be submitted. Please try again.')
     }
@@ -238,12 +276,12 @@ export function SmartMatchPage() {
     {requirement ? <section className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Matching results</p><h2 className="mt-1 text-xl font-semibold text-foreground">Supply matched to each required item</h2><p className="mt-1 text-xs text-muted-foreground">Each item is evaluated separately. A listing match is not a booking or a guarantee of fulfilment.</p></div><button type="button" className={quietButtonClass} onClick={() => { setRequirement(null); setMatches([]); setNotice('') }}>New requirement</button></div>
       {matches.map((group) => <section key={group.item.id} className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2"><div><h3 className="text-sm font-semibold text-foreground">{group.item.label}</h3><p className="mt-1 text-xs text-muted-foreground">{group.item.category} · {group.item.path} · {group.item.quantity} required</p><p className="mt-1 text-[11px] text-muted-foreground">{requestedForItem(group.item.id)} unit(s) requested from suppliers in this browser; approvals determine confirmed fulfilment.</p></div><Status>{`${group.matches.length} ${group.matches.length === 1 ? 'match' : 'matches'}`}</Status></div>
+        <div className="flex flex-wrap items-end justify-between gap-2"><div><h3 className="text-sm font-semibold text-foreground">{group.item.label}</h3><p className="mt-1 text-xs text-muted-foreground">{group.item.category} · {group.item.path} · {group.item.quantity} required</p><p className="mt-1 text-[11px] text-muted-foreground">{requestedForItem(group.item.id)} requested · {approvedForItem(group.item.id)} approved · {Math.max(0, group.item.quantity - approvedForItem(group.item.id))} remaining to confirm {serverHistoryReady ? '· live server history' : '· browser-local estimate'}</p></div><Status>{`${group.matches.length} ${group.matches.length === 1 ? 'match' : 'matches'}`}</Status></div>
         {group.matches.length === 0 ? <Empty title="No available matches for this item" detail="Try adjusting this item's quantity, condition, budget or utilization path." /> :
         <div className="space-y-3">{group.matches.map((match) => <article key={match.asset.id} className="surface-panel p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="text-base font-semibold text-foreground">{match.asset.title}</h4><p className="mt-1 text-xs text-muted-foreground">{match.asset.category} · {match.asset.location} · {formatMoney(match.asset.price, match.asset.currency)} / unit</p></div><div className="text-right"><p className="text-xl font-semibold text-foreground">{match.score}<span className="text-xs font-normal">/100</span></p><p className="text-[10px] uppercase text-muted-foreground">Fit score</p></div></div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="text-base font-semibold text-foreground">{match.asset.title}</h4><p className="mt-1 text-xs text-muted-foreground">{match.asset.category} · {match.asset.location} · {formatMoney(match.asset.price, match.asset.currency)} {priceUnitLabel(match.asset.priceUnit ?? (match.asset.path === 'RENT' ? 'per_booking' : 'per_unit'))}</p></div><div className="text-right"><p className="text-xl font-semibold text-foreground">{match.score}<span className="text-xs font-normal">/100</span></p><p className="text-[10px] uppercase text-muted-foreground">Fit score</p><p className={`mt-1 text-[10px] font-semibold uppercase ${match.eligibility === 'eligible' ? 'text-emerald-800' : match.eligibility === 'partial' ? 'text-amber-800' : 'text-muted-foreground'}`}>{match.eligibility}</p></div></div>
           <div className="mt-4 grid gap-2 sm:grid-cols-2"><div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Satisfied</p>{match.reasons.map((reason) => <p key={reason} className="mt-1 flex items-center gap-2 text-xs"><Check className="size-3" />{reason}</p>)}</div><div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Needs review</p>{match.warnings.length ? match.warnings.map((warning) => <p key={warning} className="mt-1 text-xs text-muted-foreground">• {warning}</p>) : <p className="mt-1 text-xs">No fit warnings.</p>}</div></div>
-          <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-border pt-3"><div className="space-y-2"><p className="text-xs text-muted-foreground">{match.availableQuantity} units available for selected dates</p><Field label="Request quantity"><input className={fieldClass + ' w-28'} type="number" min="1" max={maxRequestableQuantity(match, group.item)} step="1" value={allocationQuantities[`${group.item.id}:${match.asset.id}`] ?? String(maxRequestableQuantity(match, group.item))} onChange={(event) => setAllocationQuantities((current) => ({ ...current, [`${group.item.id}:${match.asset.id}`]: event.target.value }))} /></Field></div><button className={buttonClass} disabled={state.requests.some((request) => request.requirementId === requirement.id && request.requirementItemId === group.item.id && request.assetId === match.asset.id && request.status !== 'Cancelled') || maxRequestableQuantity(match, group.item) < 1} onClick={() => sendRequest(match, group.item, Number(allocationQuantities[`${group.item.id}:${match.asset.id}`] ?? maxRequestableQuantity(match, group.item)))}>{state.requests.some((request) => request.requirementId === requirement.id && request.requirementItemId === group.item.id && request.assetId === match.asset.id && request.status !== 'Cancelled') ? 'Request submitted' : 'Send request'} <ArrowRight className="size-3.5" /></button></div>
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-border pt-3"><div className="space-y-2"><p className="text-xs text-muted-foreground">{match.availableQuantity} units available for selected dates · estimated full-quantity total {formatMoney(match.estimatedTotal, match.asset.currency)}</p><Field label="Request quantity"><input className={fieldClass + ' w-28'} type="number" min="1" max={maxRequestableQuantity(match, group.item)} step="1" value={allocationQuantities[`${group.item.id}:${match.asset.id}`] ?? String(maxRequestableQuantity(match, group.item))} onChange={(event) => setAllocationQuantities((current) => ({ ...current, [`${group.item.id}:${match.asset.id}`]: event.target.value }))} /></Field></div><button className={buttonClass} disabled={requestsForItem(group.item.id).some((request) => request.assetId === match.asset.id && request.status !== 'Cancelled') || match.eligibility === 'ineligible' || maxRequestableQuantity(match, group.item) < 1} onClick={() => sendRequest(match, group.item, Number(allocationQuantities[`${group.item.id}:${match.asset.id}`] ?? maxRequestableQuantity(match, group.item)))}>{requestsForItem(group.item.id).some((request) => request.assetId === match.asset.id && request.status !== 'Cancelled') ? 'Request submitted' : match.eligibility === 'ineligible' ? 'Not eligible' : 'Send request'} <ArrowRight className="size-3.5" /></button></div>
         </article>)}</div>}
       </section>)}
     </section> : <Notice>SmartMatch evaluates each item in your requirement against published marketplace listings. Requests are submitted separately for each selected item and listing.</Notice>}
