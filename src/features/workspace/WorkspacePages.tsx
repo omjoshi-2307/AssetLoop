@@ -1,18 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { Activity, CalendarDays, Clock3, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { Requirement } from './domain'
 import { updateWorkspaceState, useWorkspaceState } from './store'
-import { Empty, Field, LocalDataNote, Notice, PageHeading, Status } from '@/components/workspace/WorkspacePrimitives'
-import { fetchSharedAssets, fetchOwnerRequests, decideOwnerRequest, createOwnerBooking, fetchOwnerBookings, updateOwnerBooking, fetchRequesterHistory, type OwnerRequest, type OwnerBooking, type RequesterHistory } from './api'
+import { Empty, LocalDataNote, PageHeading, Status } from '@/components/workspace/WorkspacePrimitives'
+import { fetchOwnerRequests, decideOwnerRequest, createOwnerBooking, fetchOwnerBookings, updateOwnerBooking, fetchRequesterHistory, type OwnerRequest, type OwnerBooking, type RequesterHistory } from './api'
 
 const fieldClass = 'h-10 w-full min-w-0 border border-[#2b2b2b]/25 bg-white px-3 text-xs text-[#0d0d0d] outline-none placeholder:text-[#2b2b2b]/55 focus:border-[#0d0d0d]'
 const buttonClass = 'inline-flex h-10 items-center justify-center gap-2 bg-[#0d0d0d] px-4 text-xs font-semibold text-[#e6e6e6] transition-colors hover:bg-[#2b2b2b] disabled:cursor-not-allowed disabled:opacity-40'
 const quietButtonClass = 'inline-flex h-9 items-center justify-center gap-2 border border-[#2b2b2b]/25 px-3 text-xs font-semibold text-[#0d0d0d] hover:bg-[#2b2b2b]/[0.06] disabled:opacity-40'
-
-function today() {
-  return new Date().toISOString().slice(0, 10)
-}
 
 export function RequestsPage() {
   const state = useWorkspaceState()
