@@ -94,7 +94,7 @@ export default async function handler(req, res) {
         status: row.status[0].toUpperCase() + row.status.slice(1),
         createdAt: row.created_at,
         bookingId: Array.isArray(row.bookings) ? row.bookings[0]?.id ?? null : row.bookings?.id ?? null,
-        bookingEligible: owner.path === 'RENT',
+        bookingEligible: owner.path === 'RENT' && !(Array.isArray(row.bookings) ? row.bookings[0]?.id : row.bookings?.id),
         requester: row.requirements ? {
           requirementTitle: row.requirements.title,
           itemLabel: row.requirement_items?.label ?? null,

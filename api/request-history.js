@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     const tokenHash = hashOwnerAccessKey(token)
     const { data: requirements, error } = await db
       .from('requirements')
-      .select('id,title,quantity,location,start_date,end_date,notes,created_at,requester_access_token_hash,requirement_items(id,label,category,path,quantity,condition,budget,currency),asset_requests(id,asset_id,requirement_item_id,quantity,start_date,end_date,message,status,created_at,asset_listings(title,path,price,currency),bookings(id))')
+      .select('id,title,quantity,location,start_date,end_date,notes,created_at,requester_access_token_hash,requirement_items(id,label,category,path,quantity,condition,budget,currency),asset_requests(id,asset_id,requirement_item_id,quantity,start_date,end_date,message,status,created_at,asset_listings(title,path,price,currency,price_unit),bookings(id))')
       .eq('requester_access_token_hash', tokenHash)
       .limit(50)
 
@@ -87,6 +87,8 @@ export function serializeRequest(row) {
   const booking = Array.isArray(row.bookings) ? row.bookings[0] : row.bookings
   return {
     id: row.id,
+    assetId: row.asset_id,
+    requirementItemId: row.requirement_item_id,
     quantity: row.quantity,
     startDate: row.start_date,
     endDate: row.end_date,
@@ -98,6 +100,7 @@ export function serializeRequest(row) {
       path: row.asset_listings.path,
       price: Number(row.asset_listings.price),
       currency: row.asset_listings.currency.trim(),
+      priceUnit: row.asset_listings.price_unit || (row.asset_listings.path === 'RENT' ? 'per_booking' : 'per_unit'),
     } : null,
     bookingId: booking?.id ?? null,
   }

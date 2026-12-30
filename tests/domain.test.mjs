@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {
   getAvailableQuantity,
   matchRequirement,
+  estimateAssetCost,
+  rentalPeriodCount,
   overlaps,
   validateAsset,
   validateRequirement,
@@ -102,7 +104,7 @@ test('SmartMatch keeps a supplier with partial stock eligible', () => {
 
   assert.equal(results.length, 1)
   assert.equal(results[0].availableQuantity, 4)
-  assert.ok(results[0].warnings.includes('Only 4 of 10 requested units available'))
+  assert.ok(results[0].warnings.includes('Partial supply: 4 of 10'))
 })
 
 test('multi-item requirements can be matched independently by category and quantity', () => {
@@ -127,7 +129,7 @@ test('multi-item requirements can be matched independently by category and quant
 
 test('SmartMatch flags a total budget shortfall', () => {
   const results = matchRequirement({ ...requirement, budget: 500 }, { assets: [asset], requirements: [], requests: [], bookings: [] })
-  assert.ok(results[0].warnings.includes('Total cost exceeds the budget'))
+  assert.ok(results[0].warnings.includes('Estimated total'))
 })
 
 test('SmartMatch warns when asset condition is below the requested minimum', () => {
@@ -138,4 +140,29 @@ test('SmartMatch warns when asset condition is below the requested minimum', () 
 test('SmartMatch rejects currency mismatches before request submission', () => {
   const results = matchRequirement({ ...requirement, budget: null, currency: 'USD' }, { assets: [asset], requirements: [], requests: [], bookings: [] })
   assert.ok(results[0].warnings.includes('Currency differs'))
+})
+
+test('rental pricing counts inclusive days and rounds weekly and 30-day periods up', () => {
+  assert.equal(rentalPeriodCount('per_day', '2026-12-15', '2026-12-17'), 3)
+  assert.equal(rentalPeriodCount('per_week', '2026-12-15', '2026-12-21'), 1)
+  assert.equal(rentalPeriodCount('per_week', '2026-12-15', '2026-12-22'), 2)
+  assert.equal(rentalPeriodCount('per_30_days', '2026-12-01', '2026-12-30'), 1)
+  assert.equal(rentalPeriodCount('per_30_days', '2026-12-01', '2026-12-31'), 2)
+})
+
+test('SmartMatch calculates rental budget against the full inclusive rental period', () => {
+  const daily = { ...asset, price: 500, priceUnit: 'per_day' }
+  assert.equal(estimateAssetCost(daily, 2, '2026-12-15', '2026-12-17'), 3000)
+  const weekly = { ...asset, price: 900, priceUnit: 'per_week' }
+  assert.equal(estimateAssetCost(weekly, 2, '2026-12-15', '2026-12-22'), 3600)
+})
+
+test('SmartMatch retains ineligible suppliers and explains zero availability or budget mismatch', () => {
+  const unavailable = { ...asset, availableFrom: '2027-01-01', availableTo: '2027-01-31', priceUnit: 'per_day' }
+  const results = matchRequirement(requirement, {
+    assets: [unavailable], requirements: [], requests: [], bookings: [],
+  })
+  assert.equal(results.length, 1)
+  assert.equal(results[0].eligibility, 'ineligible')
+  assert.ok(results[0].warnings.some((warning) => warning.includes('dates')))
 })

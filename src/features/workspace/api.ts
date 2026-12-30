@@ -24,6 +24,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return payload
 }
 
+export type AssetPriceUnit = 'per_day' | 'per_week' | 'per_30_days' | 'per_booking' | 'per_unit'
+
 export type NewAsset = Omit<AssetListing, 'id' | 'availableQuantity' | 'createdAt' | 'storageScope'>
 export interface OwnerRequest extends AssetRequest {
   requester: { requirementTitle: string; itemLabel: string | null; location: string; name: string; email: string; notes: string } | null
@@ -39,13 +41,15 @@ export type NewAssetRequest = Omit<AssetRequest, 'id' | 'status' | 'createdAt'>
 
 export interface RequesterHistoryRequest {
   id: string
+  assetId: string
+  requirementItemId: string | null
   quantity: number
   startDate: string
   endDate: string
   message: string
   status: string
   createdAt: string
-  asset: { title: string; path: string; price: number; currency: string } | null
+  asset: { title: string; path: string; price: number; currency: string; priceUnit: AssetPriceUnit } | null
   bookingId: string | null
 }
 export interface RequesterHistoryItem {
@@ -178,6 +182,7 @@ export interface ManagedAsset {
   location: string
   price: number
   currency: string
+  priceUnit: AssetPriceUnit
   availableFrom: string
   availableTo: string
   status: 'active' | 'paused' | 'closed'
@@ -200,7 +205,7 @@ export async function fetchManagedAsset(ownerAccessKey: string): Promise<{ asset
 
 export type UpdateManagedAsset = Pick<ManagedAsset,
   'title' | 'description' | 'category' | 'condition' | 'location' |
-  'price' | 'currency' | 'availableFrom' | 'availableTo' | 'status'
+  'price' | 'currency' | 'priceUnit' | 'availableFrom' | 'availableTo' | 'status'
 >
 
 export async function updateManagedAsset(ownerAccessKey: string, input: UpdateManagedAsset): Promise<ManagedAsset> {

@@ -100,6 +100,7 @@ function ListingCard({
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Price / unit</p>
             <p className="mt-1 text-sm font-semibold text-foreground">{formatMoney(asset.price, asset.currency)}</p>
+            <p className="text-[10px] text-muted-foreground">{asset.priceUnit === 'per_day' ? 'per unit / day' : asset.priceUnit === 'per_week' ? 'per unit / week' : asset.priceUnit === 'per_30_days' ? 'per unit / 30 days' : asset.priceUnit === 'per_booking' ? 'per unit / booking' : 'per unit'}</p>
           </div>
           <div className="col-span-2 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
