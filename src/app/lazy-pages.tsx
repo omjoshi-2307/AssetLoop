@@ -15,6 +15,7 @@ export const BookingsPage = lazy(() => import('@/features/bookings/BookingsPage'
 export function PageLoader() {
   return (
     <div role="status" aria-live="polite" className="surface-panel flex min-h-48 items-center justify-center p-8 text-sm text-muted-foreground">
+      <h1 className="sr-only">Loading workspace</h1>
       Loading workspace…
     </div>
   )
