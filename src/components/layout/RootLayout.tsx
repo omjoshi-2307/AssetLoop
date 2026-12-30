@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { AppFooter } from '@/components/layout/AppFooter'
+import { RouteErrorBoundary } from '@/components/layout/RouteErrorBoundary'
 
 /**
  * Shared editorial workspace frame.
@@ -18,7 +19,9 @@ export function RootLayout() {
         className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12 xl:px-10"
       >
         <div className="page-enter">
-          <Outlet />
+          <RouteErrorBoundary>
+            <Outlet />
+          </RouteErrorBoundary>
         </div>
       </main>
       <AppFooter />
