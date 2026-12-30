@@ -8,12 +8,9 @@ import { OverviewPage } from '@/features/dashboard/OverviewPage'
 import { AssetsPage } from '@/features/assets/AssetsPage'
 import { MarketplacePage } from '@/features/marketplace/MarketplacePage'
 import { SmartMatchPage } from '@/features/smartmatch/SmartMatchPage'
-import {
-  AnalyticsPage,
-  BookingsPage,
-  RequestsPage,
-  SettingsPage,
-} from '@/features/workspace/WorkspacePages'
+import { AnalyticsPage, SettingsPage } from '@/features/workspace/WorkspacePages'
+import { RequestsPage } from '@/features/requests/RequestsPage'
+import { BookingsPage } from '@/features/bookings/BookingsPage'
 
 /**
  * Public landing experience and functional browser-local workspace.
