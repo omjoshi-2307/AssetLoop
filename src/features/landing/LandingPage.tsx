@@ -161,21 +161,25 @@ export function LandingPage() {
     }
   }, [reloadKey])
 
+  const today = new Date().toISOString().slice(0, 10)
+  const availableAssets = useMemo(
+    () => assets.filter((asset) => asset.availableQuantity > 0 && asset.availableTo >= today),
+    [assets, today],
+  )
+
   const visibleAssets = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10)
-    const matching = assets.filter((asset) =>
-      asset.availableQuantity > 0 && asset.availableTo >= today &&
-      (activePath === 'ALL' || asset.path === activePath),
-    )
+    const matching = activePath === 'ALL'
+      ? availableAssets
+      : availableAssets.filter((asset) => asset.path === activePath)
     return matching.slice(0, 3)
-  }, [activePath, assets])
+  }, [activePath, availableAssets])
 
   const pathCounts = useMemo(() => ({
-    ALL: assets.length,
-    RENT: assets.filter((asset) => asset.path === 'RENT').length,
-    SELL: assets.filter((asset) => asset.path === 'SELL').length,
-    REUSE: assets.filter((asset) => asset.path === 'REUSE').length,
-  }), [assets])
+    ALL: availableAssets.length,
+    RENT: availableAssets.filter((asset) => asset.path === 'RENT').length,
+    SELL: availableAssets.filter((asset) => asset.path === 'SELL').length,
+    REUSE: availableAssets.filter((asset) => asset.path === 'REUSE').length,
+  }), [availableAssets])
 
   return (
     <main className="min-h-svh overflow-hidden bg-background text-foreground">
