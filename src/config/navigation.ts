@@ -4,6 +4,7 @@ import {
   CalendarClock,
   Inbox,
   LayoutDashboard,
+  KeyRound,
   Settings,
   Sparkles,
   Store,
@@ -40,6 +41,15 @@ export const APP_ROUTES: readonly AppRouteDefinition[] = [
     module: 'features/assets',
     group: 'operations',
     icon: Boxes,
+  },
+  {
+    id: 'manage-assets',
+    label: 'Manage listing',
+    path: '/app/manage-assets',
+    description: 'Edit listing details, control visibility, rotate owner access and inspect history.',
+    module: 'features/assets',
+    group: 'operations',
+    icon: KeyRound,
   },
   {
     id: 'bookings',

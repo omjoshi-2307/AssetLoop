@@ -6,6 +6,7 @@ import { APP_ROUTES } from '@/config/navigation'
 import { LandingPage } from '@/features/landing/LandingPage'
 import { OverviewPage } from '@/features/dashboard/OverviewPage'
 import { AssetsPage } from '@/features/assets/AssetsPage'
+import { AssetManagementPage } from '@/features/assets/AssetManagementPage'
 import { MarketplacePage } from '@/features/marketplace/MarketplacePage'
 import { SmartMatchPage } from '@/features/smartmatch/SmartMatchPage'
 import { AnalyticsPage } from '@/features/analytics/AnalyticsPage'
@@ -20,6 +21,7 @@ import { BookingsPage } from '@/features/bookings/BookingsPage'
 const workspacePages = {
   marketplace: <MarketplacePage />,
   assets: <AssetsPage />,
+  'manage-assets': <AssetManagementPage />,
   bookings: <BookingsPage />,
   requests: <RequestsPage />,
   smartmatch: <SmartMatchPage />,

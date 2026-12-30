@@ -165,3 +165,58 @@ export async function updateOwnerBooking(ownerAccessKey: string, bookingId: stri
   })
   return result.data
 }
+
+export interface ManagedAsset {
+  id: string
+  title: string
+  description: string
+  category: string
+  path: string
+  quantity: number
+  availableQuantity: number
+  condition: string
+  location: string
+  price: number
+  currency: string
+  availableFrom: string
+  availableTo: string
+  status: 'active' | 'paused' | 'closed'
+  createdAt: string
+}
+
+export interface AssetListingEvent {
+  id: string
+  type: string
+  changedFields: string[]
+  createdAt: string
+}
+
+export async function fetchManagedAsset(ownerAccessKey: string): Promise<{ asset: ManagedAsset; history: AssetListingEvent[] }> {
+  const result = await request<{ data: ManagedAsset; history: AssetListingEvent[] }>('/api/asset-management', {
+    headers: { Authorization: `Bearer ${ownerAccessKey}` },
+  })
+  return { asset: result.data, history: result.history }
+}
+
+export type UpdateManagedAsset = Pick<ManagedAsset,
+  'title' | 'description' | 'category' | 'condition' | 'location' |
+  'price' | 'currency' | 'availableFrom' | 'availableTo' | 'status'
+>
+
+export async function updateManagedAsset(ownerAccessKey: string, input: UpdateManagedAsset): Promise<ManagedAsset> {
+  const result = await request<{ data: ManagedAsset }>('/api/asset-management', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${ownerAccessKey}` },
+    body: JSON.stringify({ action: 'update', ...input }),
+  })
+  return result.data
+}
+
+export async function rotateManagedAssetKey(ownerAccessKey: string): Promise<string> {
+  const result = await request<{ ownerAccessKey: string }>('/api/asset-management', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${ownerAccessKey}` },
+    body: JSON.stringify({ action: 'rotate-key' }),
+  })
+  return result.ownerAccessKey
+}
