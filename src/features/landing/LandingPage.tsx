@@ -3,7 +3,6 @@ import {
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
-  ArrowUpRightFromSquare,
   Boxes,
   Building2,
   Check,
@@ -163,9 +162,11 @@ export function LandingPage() {
   }, [reloadKey])
 
   const visibleAssets = useMemo(() => {
-    const matching = activePath === 'ALL'
-      ? assets
-      : assets.filter((asset) => asset.path === activePath)
+    const today = new Date().toISOString().slice(0, 10)
+    const matching = assets.filter((asset) =>
+      asset.availableQuantity > 0 && asset.availableTo >= today &&
+      (activePath === 'ALL' || asset.path === activePath),
+    )
     return matching.slice(0, 3)
   }, [activePath, assets])
 
