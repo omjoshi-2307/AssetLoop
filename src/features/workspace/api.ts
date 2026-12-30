@@ -6,8 +6,6 @@ import type {
   RequirementItem,
 } from './domain'
 
-type ApiError = { error?: string }
-
 export async function parseApiResponse<T>(response: Response): Promise<T> {
   const raw = await response.text()
   let payload: unknown = null
