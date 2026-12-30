@@ -1,7 +1,8 @@
 import { lazy } from 'react'
+import { LandingPage } from '@/features/landing/LandingPage'
+import { OverviewPage } from '@/features/dashboard/OverviewPage'
+export { LandingPage, OverviewPage }
 
-export const LandingPage = lazy(() => import('@/features/landing/LandingPage').then((module) => ({ default: module.LandingPage })))
-export const OverviewPage = lazy(() => import('@/features/dashboard/OverviewPage').then((module) => ({ default: module.OverviewPage })))
 export const AssetsPage = lazy(() => import('@/features/assets/AssetsPage').then((module) => ({ default: module.AssetsPage })))
 export const AssetManagementPage = lazy(() => import('@/features/assets/AssetManagementPage').then((module) => ({ default: module.AssetManagementPage })))
 export const MarketplacePage = lazy(() => import('@/features/marketplace/MarketplacePage').then((module) => ({ default: module.MarketplacePage })))
