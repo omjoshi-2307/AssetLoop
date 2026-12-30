@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import {
   Activity, ArrowRight, CalendarDays, Check, Clock3,
-  MapPin, Plus, Search, Sparkles, Trash2,
+  Plus, Search, Sparkles, Trash2,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
