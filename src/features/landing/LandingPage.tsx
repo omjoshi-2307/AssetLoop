@@ -140,8 +140,6 @@ export function LandingPage() {
 
   useEffect(() => {
     let isCurrent = true
-    setLoadingAssets(true)
-    setAssetsError('')
 
     fetchSharedAssets()
       .then((records) => {
@@ -401,7 +399,11 @@ export function LandingPage() {
             <div className="mt-7 border border-border bg-card px-6 py-10 text-center" role="alert">
               <p className="text-sm font-semibold">Marketplace preview unavailable</p>
               <p className="mx-auto mt-2 max-w-md text-xs leading-6 text-muted-foreground">{assetsError}</p>
-              <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-5 inline-flex h-10 items-center gap-2 border border-border px-4 text-xs font-semibold hover:bg-secondary">
+              <button type="button" onClick={() => {
+                setLoadingAssets(true)
+                setAssetsError('')
+                setReloadKey((value) => value + 1)
+              }} className="mt-5 inline-flex h-10 items-center gap-2 border border-border px-4 text-xs font-semibold hover:bg-secondary">
                 Try again <ArrowRight className="size-3.5" aria-hidden="true" />
               </button>
             </div>
