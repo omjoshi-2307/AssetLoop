@@ -415,23 +415,23 @@ export function AssetsPage() {
                   </select>
                 </Field>
               ) : null}
-              <Field label="Location" error={errors.location}>
-                <Input value={form.location} onChange={(event) => updateForm('location', event.target.value)} placeholder="City or service area" aria-invalid={Boolean(errors.location)} />
+              <Field label="Location" error={errors.location} errorId="asset-location-error">
+                <Input id="asset-location" aria-describedby={errors.location ? "asset-location-error" : undefined} value={form.location} onChange={(event) => updateForm('location', event.target.value)} placeholder="City or service area" aria-invalid={Boolean(errors.location)} />
               </Field>
               <Field label="Available from">
                 <Input type="date" value={form.availableFrom} onChange={(event) => updateForm('availableFrom', event.target.value)} />
               </Field>
-              <Field label="Available until" error={errors.availableTo}>
-                <Input type="date" min={form.availableFrom} value={form.availableTo} onChange={(event) => updateForm('availableTo', event.target.value)} aria-invalid={Boolean(errors.availableTo)} />
+              <Field label="Available until" error={errors.availableTo} errorId="asset-available-to-error">
+                <Input id="asset-available-to" aria-describedby={errors.availableTo ? "asset-available-to-error" : undefined} type="date" min={form.availableFrom} value={form.availableTo} onChange={(event) => updateForm('availableTo', event.target.value)} aria-invalid={Boolean(errors.availableTo)} />
               </Field>
-              <Field label="Contact name" error={errors.contactName}>
-                <Input value={form.contactName} onChange={(event) => updateForm('contactName', event.target.value)} aria-invalid={Boolean(errors.contactName)} />
+              <Field label="Contact name" error={errors.contactName} errorId="asset-contact-name-error">
+                <Input id="asset-contact-name" aria-describedby={errors.contactName ? "asset-contact-name-error" : undefined} value={form.contactName} onChange={(event) => updateForm('contactName', event.target.value)} aria-invalid={Boolean(errors.contactName)} />
               </Field>
-              <Field label="Contact email" error={errors.contactEmail}>
-                <Input type="email" value={form.contactEmail} onChange={(event) => updateForm('contactEmail', event.target.value)} aria-invalid={Boolean(errors.contactEmail)} />
+              <Field label="Contact email" error={errors.contactEmail} errorId="asset-contact-email-error">
+                <Input id="asset-contact-email" aria-describedby={errors.contactEmail ? "asset-contact-email-error" : undefined} type="email" value={form.contactEmail} onChange={(event) => updateForm('contactEmail', event.target.value)} aria-invalid={Boolean(errors.contactEmail)} />
               </Field>
               <div className="sm:col-span-2 xl:col-span-3">
-                <Field label="Description" error={errors.description}>
+                <Field label="Description" error={errors.description} errorId="asset-description-error">
                   <textarea
                     className="min-h-28 w-full resize-y rounded-lg border border-input bg-background p-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
                     value={form.description}
