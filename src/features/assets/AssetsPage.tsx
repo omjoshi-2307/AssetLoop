@@ -95,9 +95,9 @@ function formatMoney(value: number, currency: string): string {
 }
 
 function availabilityOf(asset: AssetListing, today: string): AvailabilityFilter {
-  if (asset.availableQuantity <= 0) return 'allocated'
   if (today < asset.availableFrom) return 'scheduled'
   if (today > asset.availableTo) return 'ended'
+  if (asset.availableQuantity <= 0) return 'allocated'
   return 'available'
 }
 
@@ -251,10 +251,12 @@ export function AssetsPage() {
     setNotice('')
     try {
       const sharedAssets = await fetchSharedAssets()
-      const localDrafts = state.assets.filter((asset) => asset.storageScope !== 'shared')
       updateWorkspaceState((current) => ({
         ...current,
-        assets: [...sharedAssets, ...localDrafts],
+        assets: [
+          ...sharedAssets,
+          ...current.assets.filter((asset) => asset.storageScope !== 'shared'),
+        ],
       }))
       setNotice('Inventory refreshed from the shared marketplace.')
     } catch (error) {
