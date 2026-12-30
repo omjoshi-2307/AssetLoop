@@ -31,6 +31,7 @@ function toEditable(asset: ManagedAsset): EditableAsset {
     location: asset.location,
     price: asset.price,
     currency: asset.currency,
+    priceUnit: asset.priceUnit,
     availableFrom: asset.availableFrom,
     availableTo: asset.availableTo,
     status: asset.status,
