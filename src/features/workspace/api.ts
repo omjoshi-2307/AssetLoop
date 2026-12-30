@@ -8,20 +8,48 @@ import type {
 
 type ApiError = { error?: string }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    headers: {
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  })
+export async function parseApiResponse<T>(response: Response): Promise<T> {
+  const raw = await response.text()
+  let payload: unknown = null
 
-  const payload = await response.json() as T & ApiError
-  if (!response.ok) {
-    throw new Error(payload.error || 'The server could not complete this request.')
+  if (raw.trim()) {
+    try {
+      payload = JSON.parse(raw) as unknown
+    } catch {
+      if (response.ok) throw new Error('The server returned an unreadable response.')
+    }
   }
-  return payload
+
+  if (!response.ok) {
+    const message = typeof payload === 'object' && payload !== null && 'error' in payload &&
+      typeof payload.error === 'string'
+      ? payload.error
+      : 'The server could not complete this request.'
+    throw new Error(message)
+  }
+
+  if (payload === null) throw new Error('The server returned an empty response.')
+  return payload as T
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers: {
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        ...init?.headers,
+      },
+    })
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new Error('The request was cancelled before the server responded.')
+    }
+    throw new Error('The server could not be reached. Check your connection and try again.')
+  }
+
+  return parseApiResponse<T>(response)
 }
 
 export type AssetPriceUnit = 'per_day' | 'per_week' | 'per_30_days' | 'per_booking' | 'per_unit'
