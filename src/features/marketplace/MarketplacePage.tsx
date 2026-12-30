@@ -341,7 +341,7 @@ export function MarketplacePage() {
               Showing {results.length} of {publicListings.length} listing{publicListings.length === 1 ? '' : 's'}
             </p>
           </div>
-          <div className="inline-flex rounded-lg border border-border bg-secondary/40 p-1" aria-label="Listing layout">
+          <div role="group" className="inline-flex rounded-lg border border-border bg-secondary/40 p-1" aria-label="Listing layout">
             <button
               type="button"
               className={`flex size-9 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${view === 'grid' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
