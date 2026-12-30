@@ -11,7 +11,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Empty, Field, Notice, PageHeading, Status } from '@/components/workspace/WorkspacePrimitives'
+import { Empty, Field, PageHeading, Status } from '@/components/workspace/WorkspacePrimitives'
 import {
   createOwnerBooking,
   decideOwnerRequest,
