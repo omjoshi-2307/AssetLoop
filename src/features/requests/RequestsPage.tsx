@@ -205,9 +205,14 @@ export function RequestsPage() {
     setBusyId(requestId)
     setOwnerNotice('')
     try {
-      await decideOwnerRequest(ownerKey.trim(), requestId, decision)
-      setOwnerRequests(await fetchOwnerRequests(ownerKey.trim()))
-      setOwnerNotice(`Request ${decision === 'approve' ? 'approved' : 'declined'} successfully.`)
+      const updated = await decideOwnerRequest(ownerKey.trim(), requestId, decision)
+      setOwnerRequests((current) => current.map((item) => item.id === requestId ? { ...item, status: updated.status } : item))
+      try {
+        setOwnerRequests(await fetchOwnerRequests(ownerKey.trim()))
+        setOwnerNotice(`Request ${decision === 'approve' ? 'approved' : 'declined'} successfully.`)
+      } catch {
+        setOwnerNotice('The decision was saved, but the inbox could not refresh. Reopen the inbox to load the latest fulfilment totals.')
+      }
     } catch (error) {
       setOwnerNotice(error instanceof Error ? error.message : 'The decision could not be saved.')
     } finally {
@@ -220,9 +225,14 @@ export function RequestsPage() {
     setBusyId(requestId)
     setOwnerNotice('')
     try {
-      await createOwnerBooking(ownerKey.trim(), requestId)
-      setOwnerRequests(await fetchOwnerRequests(ownerKey.trim()))
-      setOwnerNotice('Rental booking created. It is now available in the Bookings workspace.')
+      const booking = await createOwnerBooking(ownerKey.trim(), requestId)
+      setOwnerRequests((current) => current.map((item) => item.id === requestId ? { ...item, bookingId: booking.id } : item))
+      try {
+        setOwnerRequests(await fetchOwnerRequests(ownerKey.trim()))
+        setOwnerNotice('Rental booking created. It is now available in the Bookings workspace.')
+      } catch {
+        setOwnerNotice('The booking was created, but the inbox could not refresh. Reopen the inbox to load the latest details.')
+      }
     } catch (error) {
       setOwnerNotice(error instanceof Error ? error.message : 'The booking could not be created.')
     } finally {
@@ -254,7 +264,7 @@ export function RequestsPage() {
         </div>
         <form onSubmit={loadOwnerInbox} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
           <label className="sr-only" htmlFor="owner-access-key">Owner access key</label>
-          <input id="owner-access-key" className={inputClass} type="password" autoComplete="off" spellCheck={false} value={ownerKey} onChange={(event) => { setOwnerKey(event.target.value); setOwnerRequests([]); setOwnerLoaded(false); setOwnerNotice('') }} placeholder="Paste owner access key" />
+          <input id="owner-access-key" className={inputClass} type="password" autoComplete="off" spellCheck={false} disabled={loadingOwner || !!busyId} value={ownerKey} onChange={(event) => { setOwnerKey(event.target.value); setOwnerRequests([]); setOwnerLoaded(false); setOwnerNotice('') }} placeholder="Paste owner access key" />
           <button className={primaryButton} disabled={loadingOwner || !ownerKey.trim()}>{loadingOwner ? 'Loading inbox…' : 'Open owner inbox'} <ArrowRight className="size-3.5" aria-hidden="true" /></button>
         </form>
         <div className="flex items-start gap-2 rounded-lg border border-border bg-secondary/35 p-3 text-[11px] leading-5 text-muted-foreground">
@@ -318,7 +328,7 @@ export function RequestsPage() {
         </div>
         <form onSubmit={loadRequesterHistory} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
           <label className="sr-only" htmlFor="requester-access-key">Requester access key</label>
-          <input id="requester-access-key" className={inputClass} type="password" autoComplete="off" spellCheck={false} value={requesterKey} onChange={(event) => { setRequesterKey(event.target.value); setRequesterHistory([]); setRequesterLoaded(false); setRequesterNotice('') }} placeholder="Paste requester access key" />
+          <input id="requester-access-key" className={inputClass} type="password" autoComplete="off" spellCheck={false} disabled={loadingRequester} value={requesterKey} onChange={(event) => { setRequesterKey(event.target.value); setRequesterHistory([]); setRequesterLoaded(false); setRequesterNotice('') }} placeholder="Paste requester access key" />
           <button className={secondaryButton} disabled={loadingRequester || !requesterKey.trim()}>{loadingRequester ? 'Loading history…' : 'Load my history'} <ArrowRight className="size-3.5" aria-hidden="true" /></button>
         </form>
         {requesterNotice ? <p role="status" aria-live="polite" className="text-xs text-foreground">{requesterNotice}</p> : null}
