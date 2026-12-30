@@ -8,6 +8,18 @@ update public.asset_listings
 set price_unit = 'per_unit'
 where path in ('SELL', 'REUSE');
 
+-- Prior approvals did not decrement SELL/REUSE stock. Reconcile their committed units once.
+update public.asset_listings l
+set available_quantity = greatest(
+  0,
+  l.available_quantity - coalesce((
+    select sum(r.quantity)::integer
+    from public.asset_requests r
+    where r.asset_id = l.id and r.status = 'approved'
+  ), 0)
+)
+where l.path in ('SELL', 'REUSE');
+
 alter table public.asset_listings
   drop constraint if exists asset_listings_price_unit_check;
 
@@ -144,11 +156,8 @@ begin
     raise exception using errcode = 'P0001', message = 'The request dates are outside the listing or requirement window.';
   end if;
 
-  if v_asset.status <> 'active'
-     or v_asset.path <> v_requirement.path
-     or v_asset.category <> v_requirement.category
-     or trim(v_asset.currency) <> trim(v_requirement.currency) then
-    raise exception using errcode = 'P0001', message = 'The listing no longer satisfies the requirement.';
+  if v_asset.status <> 'active' then
+    raise exception using errcode = 'P0001', message = 'This listing is not active.';
   end if;
 
   if v_request.requirement_item_id is not null then
@@ -193,6 +202,18 @@ begin
     join public.asset_listings al on al.id = ar.asset_id
     where ar.requirement_item_id = v_item.id and ar.status = 'approved';
   else
+    if v_asset.path <> v_requirement.path
+       or v_asset.category <> v_requirement.category
+       or trim(v_asset.currency) <> trim(v_requirement.currency) then
+      raise exception using errcode = 'P0001', message = 'The listing no longer satisfies the requirement.';
+    end if;
+
+    if v_requirement.condition <> 'Any' and
+      (case v_asset.condition when 'New' then 4 when 'Good' then 3 when 'Fair' then 2 else 1 end)
+      < (case v_requirement.condition when 'New' then 4 when 'Good' then 3 when 'Fair' then 2 else 1 end) then
+      raise exception using errcode = 'P0001', message = 'The listing condition is below the required minimum.';
+    end if;
+
     perform 1 from public.requirements where id = v_requirement.id for update;
     v_required := v_requirement.quantity;
     v_budget := v_requirement.budget;
