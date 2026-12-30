@@ -55,7 +55,7 @@ jobs:
           set -e
           for route in / /app /app/assets /app/marketplace /app/smartmatch /app/requests /app/bookings /app/analytics /app/settings; do
             echo "Auditing ${route}"
-            npx --yes @axe-core/cli@4.10.2 "http://127.0.0.1:4173${route}" --exit
+            npx --yes @axe-core/cli@4.10.2 "http://127.0.0.1:4173${route}" --load-delay 2500 --exit
           done
 
       - name: Stop preview server
