@@ -18,7 +18,7 @@ async function authorizeOwner(db, req) {
   if (!token) return null
   const { data, error } = await db
     .from('asset_listings')
-    .select('id,owner_access_token_hash')
+    .select('id,owner_access_token_hash,path')
     .eq('owner_access_token_hash', hashOwnerAccessKey(token))
     .maybeSingle()
   if (error) throw error
@@ -52,7 +52,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const [{ data: asset, error: assetError }, { data: events, error: eventsError }] = await Promise.all([
         db.from('asset_listings')
-          .select('id,title,description,category,path,quantity,available_quantity,condition,location,price,currency,available_from,available_to,status,created_at')
+          .select('id,title,description,category,path,quantity,available_quantity,condition,location,price,currency,price_unit,available_from,available_to,status,created_at')
           .eq('id', owner.id).single(),
         db.from('asset_listing_events')
           .select('id,event_type,changed_fields,created_at')
@@ -75,6 +75,7 @@ export default async function handler(req, res) {
           location: asset.location,
           price: Number(asset.price),
           currency: asset.currency.trim(),
+          priceUnit: asset.price_unit || (asset.path === 'RENT' ? 'per_booking' : 'per_unit'),
           availableFrom: asset.available_from,
           availableTo: asset.available_to,
           status: asset.status,
@@ -111,6 +112,7 @@ export default async function handler(req, res) {
     const location = cleanString(body.location, 160)
     const price = Number(body.price)
     const currency = cleanString(body.currency, 3).toUpperCase()
+    const priceUnit = cleanString(body.priceUnit, 20)
     const availableFrom = cleanString(body.availableFrom, 10)
     const availableTo = cleanString(body.availableTo, 10)
     const status = cleanString(body.status, 10)
@@ -119,7 +121,9 @@ export default async function handler(req, res) {
         !CONDITIONS.includes(condition) || location.length < 2 ||
         !Number.isFinite(price) || price < 0 || !/^[A-Z]{3}$/.test(currency) ||
         !isDate(availableFrom) || !isDate(availableTo) || availableTo < availableFrom ||
-        !STATUS.includes(status)) {
+        !STATUS.includes(status) ||
+        (owner.path === 'RENT' && !['per_day', 'per_week', 'per_30_days', 'per_booking'].includes(priceUnit)) ||
+        (owner.path !== 'RENT' && priceUnit !== 'per_unit')) {
       return sendJson(res, 400, { error: 'The listing update contains invalid or incomplete fields.' })
     }
 
@@ -133,6 +137,7 @@ export default async function handler(req, res) {
       p_location: location,
       p_price: price,
       p_currency: currency,
+      p_price_unit: priceUnit,
       p_available_from: availableFrom,
       p_available_to: availableTo,
       p_status: status,
@@ -157,6 +162,7 @@ export default async function handler(req, res) {
         location: row.location,
         price: Number(row.price),
         currency: row.currency.trim(),
+        priceUnit: row.price_unit || (row.path === 'RENT' ? 'per_booking' : 'per_unit'),
         availableFrom: row.available_from,
         availableTo: row.available_to,
         status: row.status,
