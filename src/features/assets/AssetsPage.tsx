@@ -25,6 +25,7 @@ import {
   validateAsset,
   type AssetCategory,
   type AssetCondition,
+  type AssetPriceUnit,
   type AssetListing,
   type UtilizationPath,
 } from '@/features/workspace/domain'
@@ -42,6 +43,7 @@ type AssetForm = {
   condition: AssetCondition
   location: string
   price: string
+  priceUnit: AssetPriceUnit
   currency: string
   availableFrom: string
   availableTo: string
@@ -71,6 +73,7 @@ function emptyForm(): AssetForm {
     condition: 'Good',
     location: '',
     price: '',
+    priceUnit: 'per_day',
     currency: 'INR',
     availableFrom: today,
     availableTo: today,
@@ -165,6 +168,7 @@ function AssetCard({ asset, today }: { asset: AssetListing; today: string }) {
         <div>
           <p className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Price / unit</p>
           <p className="mt-1 text-sm font-semibold text-foreground">{formatMoney(asset.price, asset.currency)}</p>
+          <p className="text-[10px] text-muted-foreground">{asset.priceUnit === 'per_day' ? 'per unit / day' : asset.priceUnit === 'per_week' ? 'per unit / week' : asset.priceUnit === 'per_30_days' ? 'per unit / 30 days' : asset.priceUnit === 'per_booking' ? 'per unit / booking' : 'per unit'}</p>
         </div>
       </div>
       <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
@@ -402,7 +406,7 @@ export function AssetsPage() {
                 </select>
               </Field>
               <Field label="Utilization path">
-                <select className={selectClass} value={form.path} onChange={(event) => updateForm('path', event.target.value as UtilizationPath)}>
+                <select className={selectClass} value={form.path} onChange={(event) => { const path = event.target.value as UtilizationPath; setForm((current) => ({ ...current, path, priceUnit: path === 'RENT' ? 'per_day' : 'per_unit' })) }}>
                   <option value="RENT">RENT · Temporary access</option>
                   <option value="SELL">SELL · Permanent transfer</option>
                   <option value="REUSE">REUSE · Extend useful life</option>
@@ -419,6 +423,16 @@ export function AssetsPage() {
               <Field label={form.path === 'RENT' ? 'Rental rate per unit (INR)' : 'Asking price / value per unit (INR)'} error={errors.price}>
                 <Input type="number" min="0" step="1" value={form.price} onChange={(event) => updateForm('price', event.target.value)} placeholder="0" aria-invalid={Boolean(errors.price)} />
               </Field>
+              {form.path === 'RENT' ? (
+                <Field label="Rental billing period" error={errors.priceUnit}>
+                  <select className={selectClass} value={form.priceUnit} onChange={(event) => updateForm('priceUnit', event.target.value as AssetPriceUnit)}>
+                    <option value="per_day">Per day</option>
+                    <option value="per_week">Per week (7-day blocks)</option>
+                    <option value="per_30_days">Per 30 days</option>
+                    <option value="per_booking">One-time per booking (legacy pricing)</option>
+                  </select>
+                </Field>
+              ) : null}
               <Field label="Location" error={errors.location}>
                 <Input value={form.location} onChange={(event) => updateForm('location', event.target.value)} placeholder="City or service area" aria-invalid={Boolean(errors.location)} />
               </Field>
@@ -446,7 +460,7 @@ export function AssetsPage() {
                 </Field>
               </div>
             </div>
-            <Notice>Publishing creates a shared marketplace listing and returns a one-time owner access key. Listing editing and deletion are not available in the current API.</Notice>
+            <Notice>Rental rates use the billing period selected above. Weekly and 30-day rates are rounded up to complete billing blocks. Sales and reuse values are one-time per unit.</Notice>
             <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-5">
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={submitting}>
