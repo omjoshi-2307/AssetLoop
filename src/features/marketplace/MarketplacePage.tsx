@@ -30,7 +30,7 @@ import {
 } from '@/components/workspace/WorkspacePrimitives'
 
 type MarketplaceView = 'grid' | 'list'
-type AvailabilityFilter = 'all' | 'available' | 'upcoming'
+type AvailabilityFilter = 'all' | 'available' | 'upcoming' | 'allocated'
 type SortOrder = 'recent' | 'name' | 'quantity'
 
 const controlClass = 'h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
@@ -53,8 +53,10 @@ function formatMoney(value: number, currency: string): string {
   }
 }
 
-function availabilityFor(asset: AssetListing, today: string): 'available' | 'upcoming' {
-  return asset.availableFrom > today ? 'upcoming' : 'available'
+function availabilityFor(asset: AssetListing, today: string): 'available' | 'upcoming' | 'allocated' | 'ended' {
+  if (asset.availableFrom > today) return 'upcoming'
+  if (asset.availableTo < today) return 'ended'
+  return (asset.availableNowQuantity ?? asset.availableQuantity) > 0 ? 'available' : 'allocated'
 }
 
 function ListingCard({
@@ -83,7 +85,7 @@ function ListingCard({
         <p className={`mt-3 text-xs leading-6 text-muted-foreground ${view === 'grid' ? 'line-clamp-3' : 'line-clamp-2'}`}>{asset.description}</p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center rounded-full border border-border bg-secondary/45 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
-            {availability === 'available' ? 'Available now' : 'Upcoming'}
+            {availability === 'available' ? `Available now · ${asset.availableNowQuantity ?? asset.availableQuantity} units` : availability === 'upcoming' ? 'Upcoming' : availability === 'allocated' ? 'Fully allocated today' : 'Availability ended'}
           </span>
           <Status>{asset.condition}</Status>
         </div>
@@ -92,7 +94,7 @@ function ListingCard({
       <div className={`mt-5 flex min-w-0 flex-col ${view === 'list' ? 'md:mt-0' : ''}`}>
         <div className="grid grid-cols-2 gap-3 border-y border-border py-4">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Available units</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Units for selected dates</p>
             <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
               {asset.availableQuantity}<span className="text-xs font-normal text-muted-foreground"> / {asset.quantity}</span>
             </p>
@@ -136,12 +138,15 @@ export function MarketplacePage() {
   const [view, setView] = useState<MarketplaceView>('grid')
   const [refreshing, setRefreshing] = useState(false)
   const [notice, setNotice] = useState('')
+  const [dateStart, setDateStart] = useState(today)
+  const [dateEnd, setDateEnd] = useState(today)
+  const [appliedDateStart, setAppliedDateStart] = useState(today)
+  const [appliedDateEnd, setAppliedDateEnd] = useState(today)
 
   const today = localDateValue()
   const publicListings = useMemo(
     () => state.assets.filter((asset) =>
       asset.storageScope !== 'local' &&
-      asset.availableQuantity > 0 &&
       asset.availableTo >= today,
     ),
     [state.assets, today],
@@ -172,6 +177,7 @@ export function MarketplacePage() {
   }, [publicListings, query, category, path, location, availability, sort, today])
 
   const availableNowCount = publicListings.filter((asset) => availabilityFor(asset, today) === 'available').length
+  const allocatedTodayCount = publicListings.filter((asset) => availabilityFor(asset, today) === 'allocated').length
   const upcomingCount = publicListings.filter((asset) => availabilityFor(asset, today) === 'upcoming').length
   const availableUnits = publicListings.reduce((total, asset) => total + asset.availableQuantity, 0)
   const hasFilters = Boolean(query.trim() || category || path || location.trim() || availability !== 'all')
@@ -190,7 +196,11 @@ export function MarketplacePage() {
     setRefreshing(true)
     setNotice('')
     try {
-      const sharedAssets = await fetchSharedAssets()
+      if (!dateStart || !dateEnd || dateEnd < dateStart) {
+        setNotice('Choose a valid availability date range.')
+        return
+      }
+      const sharedAssets = await fetchSharedAssets(appliedDateStart, appliedDateEnd)
       updateWorkspaceState((current) => ({
         ...current,
         assets: [
@@ -198,7 +208,7 @@ export function MarketplacePage() {
           ...current.assets.filter((asset) => asset.storageScope === 'local'),
         ],
       }))
-      setNotice('Marketplace listings refreshed from the shared database.')
+      setNotice(`Marketplace availability refreshed for ${appliedDateStart} to ${appliedDateEnd}. The separate current-day quantity remains visible on each listing.`)
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Marketplace listings could not be refreshed.')
     } finally {
@@ -242,7 +252,7 @@ export function MarketplacePage() {
             <p className="ml-auto text-lg font-semibold tabular-nums text-foreground">{upcomingCount}</p>
             <p className="text-xs text-muted-foreground">upcoming</p>
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">Based on listing date windows</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">{allocatedTodayCount} fully allocated today</p>
         </div>
       </section>
 
@@ -309,6 +319,14 @@ export function MarketplacePage() {
           </Field>
         </div>
 
+        <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
+          <Field label="Availability from">
+            <input className={controlClass} type="date" value={dateStart} min={today} onChange={(event) => setDateStart(event.target.value)} />
+          </Field>
+          <Field label="Availability through">
+            <input className={controlClass} type="date" value={dateEnd} min={dateStart || today} onChange={(event) => setDateEnd(event.target.value)} />
+          </Field>
+        </div>
         <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="grid flex-1 gap-3 sm:grid-cols-2">
             <Field label="Availability">
@@ -316,6 +334,7 @@ export function MarketplacePage() {
                 <option value="all">Now and upcoming</option>
                 <option value="available">Available now</option>
                 <option value="upcoming">Upcoming</option>
+                <option value="allocated">Fully allocated today</option>
               </select>
             </Field>
             <Field label="Sort by">
@@ -326,7 +345,7 @@ export function MarketplacePage() {
               </select>
             </Field>
           </div>
-          <button type="button" className={quietButtonClass} onClick={refreshMarketplace} disabled={refreshing}>
+          <button type="button" className={quietButtonClass} onClick={() => { setAppliedDateStart(dateStart); setAppliedDateEnd(dateEnd); void refreshMarketplace() }} disabled={refreshing || !dateStart || !dateEnd || dateEnd < dateStart}>
             <RefreshCw className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
             {refreshing ? 'Refreshing…' : 'Refresh listings'}
           </button>
