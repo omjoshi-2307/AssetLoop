@@ -1,12 +1,16 @@
+import { useEffect, useMemo, useState } from 'react'
 import {
+  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   Boxes,
   Building2,
-  CircleDot,
+  Check,
   Clock3,
+  Layers3,
   Menu,
   Recycle,
+  Search,
   ShieldCheck,
   Sparkles,
   Wallet,
@@ -14,73 +18,212 @@ import {
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { AssetLoopBrand } from '@/components/brand/AssetLoopBrand'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet'
+import { fetchSharedAssets } from '@/features/workspace/api'
+import type { AssetListing, UtilizationPath } from '@/features/workspace/domain'
+
+type PathFilter = 'ALL' | UtilizationPath
 
 const utilizationPaths = [
   {
     number: '01',
     title: 'Rent',
-    description: 'Put idle equipment to work while keeping ownership and creating recurring value.',
-    detail: 'Flexible access',
+    path: 'RENT' as const,
+    description: 'Unlock temporary access to equipment without taking on permanent ownership.',
+    outcome: 'Keep assets earning',
     icon: Clock3,
   },
   {
     number: '02',
     title: 'Sell',
-    description: 'Move permanently unused assets to businesses that can put them to immediate use.',
-    detail: 'Recover capital',
+    path: 'SELL' as const,
+    description: 'Recover value from surplus equipment and pass it to a business that needs it.',
+    outcome: 'Recover capital',
     icon: Wallet,
   },
   {
     number: '03',
     title: 'Reuse',
-    description: 'Extend the useful life of equipment by connecting surplus with a new purpose.',
-    detail: 'Keep resources moving',
+    path: 'REUSE' as const,
+    description: 'Give useful resources another chapter instead of leaving them idle.',
+    outcome: 'Extend useful life',
     icon: Recycle,
   },
 ]
 
-const steps = [
-  { number: '01', title: 'List your assets', description: 'Add equipment, quantities, location and how it can be utilized.' },
-  { number: '02', title: 'Share a requirement', description: 'Describe what your business or event needs, and when you need it.' },
-  { number: '03', title: 'Match with confidence', description: 'Compare relevant options by category, quantity, location and availability.' },
-  { number: '04', title: 'Move work forward', description: 'Send a request, agree on the terms and coordinate directly.' },
+const workflow = [
+  {
+    number: '01',
+    title: 'Make supply visible',
+    description: 'Publish equipment, quantities, condition, location and the way it can be utilized.',
+  },
+  {
+    number: '02',
+    title: 'Describe the requirement',
+    description: 'Bring every item, quantity, budget and date range into one structured request.',
+  },
+  {
+    number: '03',
+    title: 'Evaluate the fit',
+    description: 'Compare matching listings against category, location, availability and other constraints.',
+  },
 ]
 
+const filters: { label: string; value: PathFilter }[] = [
+  { label: 'All listings', value: 'ALL' },
+  { label: 'Rent', value: 'RENT' },
+  { label: 'Sell', value: 'SELL' },
+  { label: 'Reuse', value: 'REUSE' },
+]
+
+function formatPrice(asset: AssetListing) {
+  if (asset.price <= 0) return 'Price not listed'
+  try {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: asset.currency,
+      maximumFractionDigits: 0,
+    }).format(asset.price)
+  } catch {
+    return asset.currency + ' ' + asset.price.toLocaleString('en-IN')
+  }
+}
+
+function ListingCard({ asset, index }: { asset: AssetListing; index: number }) {
+  return (
+    <article className="group flex h-full flex-col border border-border bg-card p-5 transition-all duration-300 hover:-translate-y-1 hover:border-foreground/40 hover:shadow-[0_18px_45px_-32px_rgba(25,26,24,0.35)] sm:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <span className="editorial-eyebrow">LISTING / {String(index + 1).padStart(2, '0')}</span>
+        <span className="border border-border px-2.5 py-1 text-[10px] font-semibold tracking-[0.12em] text-muted-foreground">
+          {asset.path}
+        </span>
+      </div>
+      <div className="mt-7 flex size-12 items-center justify-center bg-secondary text-foreground">
+        {asset.path === 'RENT' ? <Clock3 className="size-5" aria-hidden="true" /> : null}
+        {asset.path === 'SELL' ? <Wallet className="size-5" aria-hidden="true" /> : null}
+        {asset.path === 'REUSE' ? <Recycle className="size-5" aria-hidden="true" /> : null}
+      </div>
+      <h3 className="mt-5 line-clamp-2 text-lg font-semibold tracking-tight text-card-foreground">{asset.title}</h3>
+      <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-muted-foreground">{asset.description}</p>
+      <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5"><Building2 className="size-3.5" aria-hidden="true" />{asset.category}</span>
+        <span className="inline-flex items-center gap-1.5"><ArrowUpRight className="size-3.5" aria-hidden="true" />{asset.location}</span>
+      </div>
+      <div className="mt-auto flex items-end justify-between gap-3 pt-6">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-muted-foreground">Listed price</p>
+          <p className="mt-1 text-sm font-semibold text-foreground">{formatPrice(asset)}</p>
+        </div>
+        <p className="text-right text-xs text-muted-foreground">
+          <span className="block font-semibold text-foreground">{asset.availableQuantity}</span>
+          available
+        </p>
+      </div>
+    </article>
+  )
+}
 
 export function LandingPage() {
+  const [assets, setAssets] = useState<AssetListing[]>([])
+  const [loadingAssets, setLoadingAssets] = useState(true)
+  const [assetsError, setAssetsError] = useState('')
+  const [activePath, setActivePath] = useState<PathFilter>('ALL')
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    let isCurrent = true
+
+    fetchSharedAssets()
+      .then((records) => {
+        if (isCurrent) setAssets(records.filter((asset) => asset.storageScope === 'shared'))
+      })
+      .catch((error: unknown) => {
+        if (isCurrent) {
+          setAssetsError(error instanceof Error ? error.message : 'Marketplace listings are temporarily unavailable.')
+        }
+      })
+      .finally(() => {
+        if (isCurrent) setLoadingAssets(false)
+      })
+
+    return () => {
+      isCurrent = false
+    }
+  }, [reloadKey])
+
+  const today = new Date().toISOString().slice(0, 10)
+  const availableAssets = useMemo(
+    () => assets.filter((asset) => asset.availableQuantity > 0 && asset.availableTo >= today),
+    [assets, today],
+  )
+
+  const visibleAssets = useMemo(() => {
+    const matching = activePath === 'ALL'
+      ? availableAssets
+      : availableAssets.filter((asset) => asset.path === activePath)
+    return matching.slice(0, 3)
+  }, [activePath, availableAssets])
+
+  const pathCounts = useMemo(() => ({
+    ALL: availableAssets.length,
+    RENT: availableAssets.filter((asset) => asset.path === 'RENT').length,
+    SELL: availableAssets.filter((asset) => asset.path === 'SELL').length,
+    REUSE: availableAssets.filter((asset) => asset.path === 'REUSE').length,
+  }), [availableAssets])
+
   return (
-    <main className="min-h-svh overflow-hidden bg-[#e6e6e6] text-[#0d0d0d]">
-      <header className="relative z-20 border-b border-[#2b2b2b]/[0.16] bg-[#e6e6e6]/95">
-        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
-          <Link to="/" className="flex items-center gap-3" aria-label="AssetLoop home">
+    <main className="min-h-svh overflow-hidden bg-background text-foreground">
+      <header className="relative z-30 border-b border-border/80 bg-background/95">
+        <div className="mx-auto flex min-h-[76px] max-w-[1440px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
+          <Link to="/" aria-label="AssetLoop home" className="shrink-0">
             <AssetLoopBrand />
           </Link>
 
-          <nav className="hidden items-center gap-7 lg:flex" aria-label="Main navigation">
-            <a href="#how-it-works" className="text-xs font-semibold text-[#2b2b2b] transition-colors hover:text-[#0d0d0d]">How it works</a>
-            <a href="#utilization" className="text-xs font-semibold text-[#2b2b2b] transition-colors hover:text-[#0d0d0d]">Utilization paths</a>
-            <a href="#smartmatch" className="text-xs font-semibold text-[#2b2b2b] transition-colors hover:text-[#0d0d0d]">SmartMatch</a>
+          <nav aria-label="Main navigation" className="hidden items-center gap-8 lg:flex">
+            <a href="#marketplace" className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">Marketplace</a>
+            <a href="#utilization" className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">Utilization paths</a>
+            <a href="#how-it-works" className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">How it works</a>
+            <a href="#smartmatch" className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">SmartMatch</a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
+            <Link to="/app/marketplace" className="hidden h-10 items-center gap-2 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary sm:inline-flex">
+              Browse marketplace <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </Link>
             <Link to="/app" className={buttonVariants({ size: 'lg', className: 'h-10 rounded-md px-4 text-xs' })}>
-              Open workspace <ArrowUpRight className="size-4" />
+              Open workspace <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>
             <Sheet>
-              <SheetTrigger render={<button type="button" aria-label="Open site navigation" className="inline-flex size-10 items-center justify-center rounded-md border border-[#2b2b2b]/20 text-[#0d0d0d] lg:hidden" />}>
-                <Menu className="size-4" />
+              <SheetTrigger render={<button type="button" aria-label="Open site navigation" className="inline-flex size-10 items-center justify-center border border-border text-foreground transition-colors hover:bg-secondary lg:hidden" />}>
+                <Menu className="size-4" aria-hidden="true" />
               </SheetTrigger>
-              <SheetContent side="right" className="w-[min(88vw,340px)] border-l border-[#2b2b2b]/15 bg-[#e6e6e6] p-0 text-[#0d0d0d]">
-                <SheetHeader className="border-b border-[#2b2b2b]/15 px-5 py-5">
+              <SheetContent side="right" className="w-[min(88vw,360px)] border-l border-border bg-background p-0 text-foreground">
+                <SheetHeader className="border-b border-border px-5 py-5 text-left">
                   <SheetTitle><AssetLoopBrand /></SheetTitle>
-                  <SheetDescription className="text-[#2b2b2b]">Explore the AssetLoop platform</SheetDescription>
+                  <SheetDescription className="text-muted-foreground">Explore the AssetLoop platform</SheetDescription>
                 </SheetHeader>
                 <nav aria-label="Mobile main navigation" className="flex flex-col gap-1 p-4">
-                  <a href="#how-it-works" className="rounded-md px-3 py-3 text-sm font-medium text-[#2b2b2b] hover:bg-[#2b2b2b]/10">How it works</a>
-                  <a href="#utilization" className="rounded-md px-3 py-3 text-sm font-medium text-[#2b2b2b] hover:bg-[#2b2b2b]/10">Utilization paths</a>
-                  <a href="#smartmatch" className="rounded-md px-3 py-3 text-sm font-medium text-[#2b2b2b] hover:bg-[#2b2b2b]/10">SmartMatch</a>
-                  <Link to="/app" className="mt-2 rounded-md bg-[#0d0d0d] px-3 py-3 text-sm font-semibold text-[#e6e6e6]">Open workspace</Link>
+                  {[
+                    { label: 'Marketplace', href: '#marketplace' },
+                    { label: 'Utilization paths', href: '#utilization' },
+                    { label: 'How it works', href: '#how-it-works' },
+                    { label: 'SmartMatch', href: '#smartmatch' },
+                  ].map((item) => (
+                    <SheetClose key={item.href} render={<a href={item.href} className="rounded-md px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground" />}>
+                      {item.label}
+                    </SheetClose>
+                  ))}
+                  <SheetClose render={<Link to="/app" className="mt-2 rounded-md bg-primary px-3 py-3 text-sm font-semibold text-primary-foreground" />}>
+                    Open workspace
+                  </SheetClose>
                 </nav>
               </SheetContent>
             </Sheet>
@@ -88,109 +231,117 @@ export function LandingPage() {
         </div>
       </header>
 
-      <section className="relative isolate">
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[#e6e6e6]" />
-        <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-16 sm:px-8 sm:pt-24 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10 lg:pb-28 lg:pt-28">
-          <div className="max-w-2xl">
-            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#2b2b2b]/[0.16] bg-[#2b2b2b]/[0.08] px-3 py-1.5 text-xs font-semibold tracking-wide text-[#2b2b2b]">
-              <span className="size-1.5 rounded-full bg-[#0d0d0d]" />
-              BUSINESS ASSET UTILIZATION PLATFORM
-            </div>
-            <h1 className="max-w-[680px] text-[clamp(3rem,6.5vw,5.5rem)] leading-[0.99] font-semibold tracking-[-0.065em] text-[#0d0d0d]">
-              Make every asset <span className="text-[#0d0d0d]">work harder.</span>
+      <section className="relative isolate border-b border-border">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+          <div className="absolute -right-32 top-0 size-[34rem] rounded-full border border-border/70" />
+          <div className="absolute -right-16 top-16 size-[25rem] rounded-full border border-border/60" />
+          <div className="absolute right-12 top-32 size-[16rem] rounded-full border border-border/50" />
+        </div>
+        <div className="mx-auto grid max-w-[1440px] items-center gap-14 px-5 pb-20 pt-16 sm:px-8 sm:pb-24 sm:pt-20 lg:grid-cols-[1.08fr_0.92fr] lg:gap-16 lg:px-12 lg:pb-28 lg:pt-28">
+          <div className="max-w-3xl">
+            <p className="editorial-eyebrow flex items-center gap-2">
+              <span className="size-1.5 rounded-full bg-[var(--forest)]" />
+              BUSINESS ASSET UTILIZATION
+            </p>
+            <h1 className="editorial-display mt-7 max-w-[850px] text-[clamp(3.5rem,8.4vw,7.8rem)] leading-[0.91] text-foreground">
+              Make room for <span className="italic text-[var(--forest)]">what&apos;s next.</span>
             </h1>
-            <p className="mt-7 max-w-xl text-base leading-8 text-[#2b2b2b] sm:text-lg">
-              A smarter way for businesses to rent, sell and redistribute underused equipment — connecting available resources with real-world demand.
+            <p className="mt-8 max-w-xl text-base leading-8 text-muted-foreground sm:text-lg">
+              Put underused business equipment back to work. Rent what you need, sell what you no longer use, and keep useful resources moving.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Link to="/app" className={buttonVariants({ size: 'lg', className: 'h-12 rounded-lg px-5 text-sm' })}>
-                Explore AssetLoop <ArrowRight className="size-4" />
+              <Link to="/app/marketplace" className={buttonVariants({ size: 'lg', className: 'h-12 rounded-md px-5 text-sm' })}>
+                Explore marketplace <ArrowUpRight className="size-4" aria-hidden="true" />
               </Link>
-              <a href="#how-it-works" className={buttonVariants({ variant: 'outline', size: 'lg', className: 'h-12 rounded-lg border-[#0d0d0d] bg-[#e6e6e6] px-5 text-sm' })}>
-                See how it works
-              </a>
+              <Link to="/app/assets" className={buttonVariants({ variant: 'outline', size: 'lg', className: 'h-12 rounded-md border-border bg-transparent px-5 text-sm hover:bg-secondary' })}>
+                List an asset <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
             </div>
-            <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-[#2b2b2b]/[0.16] pt-6 text-xs font-medium text-[#2b2b2b]">
-              <span className="inline-flex items-center gap-2"><ShieldCheck className="size-4 text-[#0d0d0d]" /> Business-first workflows</span>
-              <span className="inline-flex items-center gap-2"><Boxes className="size-4 text-[#0d0d0d]" /> Bulk asset discovery</span>
-              <span className="inline-flex items-center gap-2"><Recycle className="size-4 text-[#0d0d0d]" /> Circular utilization</span>
+            <div className="mt-12 flex flex-wrap gap-x-7 gap-y-3 border-t border-border pt-6 text-xs font-medium text-muted-foreground">
+              <span className="inline-flex items-center gap-2"><ShieldCheck className="size-4 text-[var(--forest)]" aria-hidden="true" /> Structured listings</span>
+              <span className="inline-flex items-center gap-2"><Layers3 className="size-4 text-[var(--forest)]" aria-hidden="true" /> Multi-item requirements</span>
+              <span className="inline-flex items-center gap-2"><Recycle className="size-4 text-[var(--forest)]" aria-hidden="true" /> Circular utilization</span>
             </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-[590px]">
-            <div className="absolute -inset-5 -z-10 rounded-[2rem] bg-[#2b2b2b]/[0.08] blur-3xl" />
-            <div className="border border-[#2b2b2b]/[0.16] bg-[#e6e6e6] p-5 shadow-[0_28px_80px_-36px_rgba(13,13,13,0.12)] sm:p-7">
-              <div className="flex items-center justify-between gap-3 border-b border-[#2b2b2b]/[0.16] pb-5">
-                <div className="flex items-center gap-3">
-                  <AssetLoopBrand compact />
-                  <div>
-                    <p className="text-sm font-semibold tracking-tight">The AssetLoop ecosystem</p>
-                    <p className="text-xs text-[#2b2b2b]">One connected asset lifecycle</p>
+          <div className="relative mx-auto w-full max-w-[590px] lg:pl-5">
+            <div className="relative overflow-hidden bg-[var(--ink)] p-6 text-[var(--paper)] shadow-[0_32px_80px_-38px_rgba(25,26,24,0.55)] sm:p-9">
+              <div aria-hidden="true" className="absolute -right-20 -top-24 size-72 rounded-full border border-white/15" />
+              <div aria-hidden="true" className="absolute -right-5 -top-9 size-52 rounded-full border border-white/15" />
+              <div className="relative flex items-center justify-between gap-4 border-b border-white/20 pb-6">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/55">The asset lifecycle</p>
+                  <p className="mt-2 text-lg font-medium tracking-tight">Value doesn&apos;t have to sit still.</p>
+                </div>
+                <span className="flex size-10 items-center justify-center border border-white/25"><ArrowUpRight className="size-5" aria-hidden="true" /></span>
+              </div>
+
+              <div className="relative mt-8 space-y-3">
+                <div className="flex items-center gap-4 border border-white/20 bg-white/[0.04] p-4 transition-transform duration-300 hover:translate-x-1">
+                  <span className="flex size-11 shrink-0 items-center justify-center bg-white text-[var(--ink)]"><Building2 className="size-5" aria-hidden="true" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">Surplus resources</p>
+                    <p className="mt-1 text-xs text-white/55">Equipment, tools and infrastructure</p>
                   </div>
+                  <span className="text-xs text-white/45">01</span>
                 </div>
-                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#2b2b2b]">RENT · SELL · REUSE</span>
-              </div>
-
-              <div className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
-                <div className="border border-[#2b2b2b]/[0.16] p-4">
-                  <Building2 className="size-5 text-[#0d0d0d]" aria-hidden="true" />
-                  <p className="mt-3 text-sm font-semibold text-[#0d0d0d]">Asset owners</p>
-                  <p className="mt-1 text-xs leading-5 text-[#2b2b2b]">Make available equipment and infrastructure.</p>
+                <div className="flex justify-center"><ArrowDownRight className="size-5 text-white/55" aria-hidden="true" /></div>
+                <div className="grid grid-cols-3 gap-2">
+                  {utilizationPaths.map((path) => {
+                    const Icon = path.icon
+                    return (
+                      <div key={path.path} className="border border-white/20 px-2 py-4 text-center transition-colors duration-300 hover:bg-white/10 sm:px-3">
+                        <Icon className="mx-auto size-5 text-[var(--paper)]" aria-hidden="true" />
+                        <p className="mt-3 text-[10px] font-semibold tracking-[0.14em]">{path.path}</p>
+                      </div>
+                    )
+                  })}
                 </div>
-                <div className="flex justify-center text-[#2b2b2b]">
-                  <ArrowRight className="size-5 rotate-90 sm:rotate-0" aria-hidden="true" />
-                </div>
-                <div className="border border-[#2b2b2b]/[0.16] p-4">
-                  <Boxes className="size-5 text-[#0d0d0d]" aria-hidden="true" />
-                  <p className="mt-3 text-sm font-semibold text-[#0d0d0d]">Requesters</p>
-                  <p className="mt-1 text-xs leading-5 text-[#2b2b2b]">Describe business and event resource needs.</p>
-                </div>
-              </div>
-
-              <div className="my-5 flex items-center gap-3">
-                <div className="h-px flex-1 bg-[#2b2b2b]/[0.12]" />
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.16em] text-[#2b2b2b]"><Sparkles className="size-3.5" aria-hidden="true" /> SMARTMATCH</span>
-                <div className="h-px flex-1 bg-[#2b2b2b]/[0.12]" />
-              </div>
-
-              <div className="bg-[#0d0d0d] p-4 text-[#e6e6e6] sm:p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#e6e6e6]/75">Matching considerations</p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {['Category', 'Quantity', 'Location', 'Budget', 'Availability'].map((item) => (
-                    <span key={item} className="border border-[#e6e6e6]/25 px-3 py-1.5 text-xs text-[#e6e6e6]">{item}</span>
-                  ))}
+                <div className="flex justify-center"><ArrowDownRight className="size-5 text-white/55" aria-hidden="true" /></div>
+                <div className="flex items-center gap-4 border border-white/20 bg-white/[0.04] p-4">
+                  <span className="flex size-11 shrink-0 items-center justify-center bg-[var(--forest)] text-white"><Boxes className="size-5" aria-hidden="true" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">Resources in use</p>
+                    <p className="mt-1 text-xs text-white/55">Connected to a real requirement</p>
+                  </div>
+                  <Check className="size-4 text-white/70" aria-hidden="true" />
                 </div>
               </div>
-
-              <div className="mt-5 flex items-start gap-3 border-t border-[#2b2b2b]/[0.16] pt-4">
-                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#0d0d0d]" aria-hidden="true" />
-                <p className="text-xs leading-5 text-[#2b2b2b]">A structured way to connect available resources with real requirements — without inventing supply or availability.</p>
+              <div className="relative mt-7 flex items-center justify-between border-t border-white/20 pt-5 text-[10px] uppercase tracking-[0.16em] text-white/50">
+                <span>Rent / Sell / Reuse</span>
+                <span>One connected ecosystem</span>
               </div>
             </div>
-            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[#2b2b2b]"><CircleDot className="size-3" aria-hidden="true" /> A clearer path from idle capacity to useful work</div>
+            <p className="mt-4 text-center text-[11px] text-muted-foreground">A clearer route from idle capacity to useful work.</p>
           </div>
         </div>
       </section>
 
-      <section id="utilization" className="scroll-mt-20 border-y border-[#2b2b2b]/[0.16] bg-[#e6e6e6]">
-        <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold tracking-[0.18em] text-[#2b2b2b]">ONE ASSET. MORE POSSIBILITIES.</p>
-            <h2 className="mt-4 text-3xl leading-tight font-semibold tracking-[-0.04em] text-[#0d0d0d] sm:text-4xl">Choose how your resources create value.</h2>
-            <p className="mt-4 text-base leading-7 text-[#2b2b2b]">Different assets have different futures. AssetLoop gives businesses a practical way to put each one to better use.</p>
+      <section id="utilization" className="scroll-mt-20 border-b border-border bg-[var(--paper-raised)]">
+        <div className="mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
+          <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-end">
+            <div>
+              <p className="editorial-eyebrow">THREE WAYS TO KEEP VALUE MOVING</p>
+              <h2 className="editorial-display mt-5 max-w-xl text-4xl leading-[1.02] sm:text-5xl">One resource. <span className="italic text-[var(--forest)]">More possibilities.</span></h2>
+            </div>
+            <p className="max-w-xl text-sm leading-7 text-muted-foreground lg:justify-self-end">
+              Not every asset needs the same next step. Choose a path that fits the resource, the owner and the requirement.
+            </p>
           </div>
-          <div className="mt-12 grid gap-4 md:grid-cols-3">
+          <div className="mt-12 grid border-y border-border md:grid-cols-3 md:divide-x md:divide-border">
             {utilizationPaths.map((path) => {
               const Icon = path.icon
               return (
-                <article key={path.number} className="group rounded-2xl border border-[#2b2b2b]/[0.16] bg-[#e6e6e6] p-6 transition-all duration-200 hover:-translate-y-1 hover:border-[#0d0d0d] hover:shadow-[0_16px_40px_-28px_rgba(13,13,13,0.16)] sm:p-7">
+                <article key={path.path} className="group border-b border-border py-7 md:border-b-0 md:px-7 md:py-9 first:md:pl-0 last:md:pr-0">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold tabular-nums text-[#2b2b2b]">{path.number}</span>
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-[#2b2b2b]/[0.08] text-[#2b2b2b] transition-colors group-hover:bg-[#2b2b2b]/[0.08] group-hover:text-[#2b2b2b]"><Icon className="size-5" /></span>
+                    <span className="text-xs font-medium tabular-nums text-muted-foreground">{path.number}</span>
+                    <Icon className="size-5 text-[var(--forest)] transition-transform duration-300 group-hover:-translate-y-1" aria-hidden="true" />
                   </div>
-                  <h3 className="mt-9 text-2xl font-semibold tracking-tight">{path.title}</h3>
-                  <p className="mt-3 min-h-[76px] text-sm leading-6 text-[#2b2b2b]">{path.description}</p>
-                  <p className="mt-6 border-t border-[#2b2b2b]/[0.16] pt-4 text-xs font-semibold text-[#2b2b2b]">{path.detail}</p>
+                  <h3 className="editorial-display mt-9 text-3xl">{path.title}</h3>
+                  <p className="mt-3 min-h-14 max-w-sm text-sm leading-6 text-muted-foreground">{path.description}</p>
+                  <p className="mt-7 flex items-center gap-2 border-t border-border pt-4 text-xs font-semibold text-foreground">
+                    {path.outcome}<ArrowUpRight className="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+                  </p>
                 </article>
               )
             })}
@@ -198,69 +349,159 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section id="how-it-works" className="scroll-mt-20 bg-[#2b2b2b]/[0.08]">
-        <div className="mx-auto grid max-w-7xl gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20 lg:py-24">
-          <div>
-            <p className="text-xs font-bold tracking-[0.18em] text-[#2b2b2b]">A CONNECTED WORKFLOW</p>
-            <h2 className="mt-4 text-3xl leading-tight font-semibold tracking-[-0.04em] text-[#0d0d0d] sm:text-4xl">From available assets to approved requests.</h2>
-            <p className="mt-5 text-base leading-7 text-[#2b2b2b]">Bring supply and demand into one clear workflow. Spend less time searching across disconnected channels and more time putting resources to work.</p>
-            <Link to="/app" className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-[#2b2b2b] hover:text-[#2b2b2b]">Explore the workspace <ArrowRight className="size-4" /></Link>
+      <section id="marketplace" className="scroll-mt-16 border-b border-border">
+        <div className="mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl">
+              <p className="editorial-eyebrow">THE MARKETPLACE</p>
+              <h2 className="editorial-display mt-5 text-4xl leading-[1.02] sm:text-5xl">See what&apos;s <span className="italic text-[var(--forest)]">in circulation.</span></h2>
+              <p className="mt-4 max-w-xl text-sm leading-7 text-muted-foreground">
+                Explore published resources shared through AssetLoop. Listings below are loaded from the marketplace, not sample inventory.
+              </p>
+            </div>
+            <Link to="/app/marketplace" className="inline-flex items-center gap-2 self-start border-b border-foreground pb-2 text-xs font-semibold transition-colors hover:text-[var(--forest)] lg:self-auto">
+              View all listings <ArrowUpRight className="size-4" aria-hidden="true" />
+            </Link>
           </div>
-          <div className="divide-y divide-[#2b2b2b] border-y border-[#2b2b2b]/[0.16]">
-            {steps.map((step) => (
-              <div key={step.number} className="grid gap-3 py-6 sm:grid-cols-[56px_1fr] sm:gap-5">
-                <span className="pt-1 text-xs font-semibold tabular-nums text-[#2b2b2b]">{step.number}</span>
-                <div>
-                  <h3 className="text-base font-semibold tracking-tight text-[#0d0d0d]">{step.title}</h3>
-                  <p className="mt-1.5 max-w-lg text-sm leading-6 text-[#2b2b2b]">{step.description}</p>
+
+          <div className="mt-9 flex flex-wrap gap-2" aria-label="Filter marketplace preview by utilization path">
+            {filters.map((filter) => (
+              <button
+                key={filter.value}
+                type="button"
+                aria-pressed={activePath === filter.value}
+                onClick={() => setActivePath(filter.value)}
+                className={activePath === filter.value
+                  ? 'inline-flex min-h-10 items-center gap-2 bg-primary px-4 text-xs font-semibold text-primary-foreground'
+                  : 'inline-flex min-h-10 items-center gap-2 border border-border px-4 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground'}
+              >
+                {filter.label}
+                <span className={activePath === filter.value ? 'text-primary-foreground/65' : 'text-muted-foreground/70'}>
+                  {loadingAssets ? '—' : pathCounts[filter.value]}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {loadingAssets ? (
+            <div className="mt-7 grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Loading marketplace listings" aria-busy="true">
+              {[0, 1, 2].map((item) => (
+                <div key={item} className="min-h-72 animate-pulse border border-border bg-card p-6">
+                  <div className="h-3 w-24 bg-secondary" />
+                  <div className="mt-9 size-12 bg-secondary" />
+                  <div className="mt-6 h-5 w-2/3 bg-secondary" />
+                  <div className="mt-3 h-3 w-full bg-secondary" />
+                  <div className="mt-2 h-3 w-4/5 bg-secondary" />
                 </div>
-              </div>
+              ))}
+            </div>
+          ) : assetsError ? (
+            <div className="mt-7 border border-border bg-card px-6 py-10 text-center" role="alert">
+              <p className="text-sm font-semibold">Marketplace preview unavailable</p>
+              <p className="mx-auto mt-2 max-w-md text-xs leading-6 text-muted-foreground">{assetsError}</p>
+              <button type="button" onClick={() => {
+                setLoadingAssets(true)
+                setAssetsError('')
+                setReloadKey((value) => value + 1)
+              }} className="mt-5 inline-flex h-10 items-center gap-2 border border-border px-4 text-xs font-semibold hover:bg-secondary">
+                Try again <ArrowRight className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          ) : visibleAssets.length ? (
+            <div className="mt-7 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {visibleAssets.map((asset, index) => <ListingCard key={asset.id} asset={asset} index={index} />)}
+            </div>
+          ) : (
+            <div className="mt-7 border border-dashed border-border px-6 py-12 text-center">
+              <Search className="mx-auto size-5 text-muted-foreground" aria-hidden="true" />
+              <p className="mt-4 text-sm font-semibold">No published listings in this view yet</p>
+              <p className="mx-auto mt-2 max-w-md text-xs leading-6 text-muted-foreground">
+                {activePath === 'ALL'
+                  ? 'When businesses publish assets, they will appear here automatically.'
+                  : 'Try another utilization path or browse the full marketplace.'}
+              </p>
+              {activePath !== 'ALL' ? (
+                <button type="button" onClick={() => setActivePath('ALL')} className="mt-5 text-xs font-semibold underline underline-offset-4">Show all listings</button>
+              ) : null}
+            </div>
+          )}
+          <p className="mt-5 text-[10px] leading-5 text-muted-foreground">Availability and listing details can change. A request is not a confirmed booking; rental allocations require owner approval.</p>
+        </div>
+      </section>
+
+      <section id="how-it-works" className="scroll-mt-16 bg-[var(--paper-raised)]">
+        <div className="mx-auto grid max-w-[1440px] gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-24 lg:px-12 lg:py-28">
+          <div className="max-w-lg">
+            <p className="editorial-eyebrow">A PRACTICAL WORKFLOW</p>
+            <h2 className="editorial-display mt-5 text-4xl leading-[1.02] sm:text-5xl">From available supply to <span className="italic text-[var(--forest)]">clear decisions.</span></h2>
+            <p className="mt-5 text-sm leading-7 text-muted-foreground">
+              AssetLoop brings listings and structured requirements into one place, so teams can evaluate options with the information that matters.
+            </p>
+            <Link to="/app" className="mt-8 inline-flex items-center gap-2 text-xs font-semibold text-foreground transition-colors hover:text-[var(--forest)]">
+              Explore the workspace <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="border-y border-border">
+            {workflow.map((step) => (
+              <article key={step.number} className="grid gap-3 border-b border-border py-7 last:border-b-0 sm:grid-cols-[64px_1fr] sm:gap-6 sm:py-8">
+                <span className="editorial-eyebrow pt-1">{step.number}</span>
+                <div>
+                  <h3 className="text-base font-semibold tracking-tight">{step.title}</h3>
+                  <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">{step.description}</p>
+                </div>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
-      <section id="smartmatch" className="scroll-mt-20 bg-[#e6e6e6]">
-        <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24">
-          <div className="overflow-hidden rounded-2xl bg-[#0d0d0d] px-6 py-10 text-[#e6e6e6] sm:px-10 lg:px-14 lg:py-14">
-            <div className="grid items-center gap-10 lg:grid-cols-[1fr_auto]">
-              <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#e6e6e6]/15 bg-[#e6e6e6]/5 px-3 py-1.5 text-xs font-medium text-[#e6e6e6]"><Sparkles className="size-3.5" /> INTELLIGENT DISCOVERY</div>
-                <h2 className="mt-5 text-3xl leading-tight font-semibold tracking-[-0.04em] sm:text-4xl">The right resource, for the right requirement.</h2>
-                <p className="mt-4 max-w-xl text-sm leading-7 text-[#e6e6e6]/80 sm:text-base">SmartMatch helps surface relevant assets by evaluating practical constraints such as category, quantity, location, budget and availability.</p>
-              </div>
-              <Link to="/app/smartmatch" className={buttonVariants({ size: 'lg', className: 'h-11 rounded-lg bg-[#e6e6e6] px-5 text-[#0d0d0d] hover:bg-[#2b2b2b]/[0.08]' })}>Explore SmartMatch <ArrowUpRight className="size-4" /></Link>
+      <section id="smartmatch" className="scroll-mt-16 px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
+        <div className="mx-auto max-w-[1440px] overflow-hidden bg-[var(--ink)] text-[var(--paper)]">
+          <div className="grid gap-10 px-6 py-10 sm:px-10 sm:py-14 lg:grid-cols-[1fr_auto] lg:items-center lg:px-16 lg:py-16">
+            <div className="max-w-2xl">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/55">STRUCTURED DISCOVERY</p>
+              <h2 className="editorial-display mt-5 text-4xl leading-[1.02] text-[var(--paper)] sm:text-5xl">A requirement is more than a search term.</h2>
+              <p className="mt-5 max-w-xl text-sm leading-7 text-white/65">
+                SmartMatch evaluates each required item against published listings using category, utilization path, quantity, location, budget, condition and date availability.
+              </p>
             </div>
+            <Link to="/app/smartmatch" className="inline-flex h-12 items-center justify-center gap-2 self-start bg-[var(--paper)] px-5 text-xs font-semibold text-[var(--ink)] transition-transform hover:-translate-y-0.5 lg:self-center">
+              Build a requirement <Sparkles className="size-4" aria-hidden="true" />
+            </Link>
           </div>
         </div>
       </section>
 
-      <footer className="border-t border-[#2b2b2b]/[0.16] bg-[#e6e6e6]">
-        <div className="mx-auto grid max-w-7xl gap-8 px-5 py-10 sm:px-8 md:grid-cols-[1.3fr_1fr_1fr]">
+      <footer className="border-t border-border bg-[var(--paper-raised)]">
+        <div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr] lg:px-12 lg:py-16">
           <div>
             <Link to="/" className="inline-flex"><AssetLoopBrand /></Link>
-            <p className="mt-4 max-w-xs text-xs leading-6 text-[#2b2b2b]">A business-first ecosystem for putting underused equipment and infrastructure back to work.</p>
+            <p className="mt-5 max-w-xs text-xs leading-6 text-muted-foreground">
+              A business-first ecosystem for putting underused equipment and infrastructure back to work.
+            </p>
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#2b2b2b]">Explore</p>
-            <div className="mt-4 flex flex-col items-start gap-3 text-xs font-medium text-[#2b2b2b]">
-              <a href="#how-it-works" className="hover:text-[#0d0d0d]">How it works</a>
-              <a href="#utilization" className="hover:text-[#0d0d0d]">Utilization paths</a>
-              <a href="#smartmatch" className="hover:text-[#0d0d0d]">SmartMatch</a>
+            <p className="editorial-eyebrow">Explore</p>
+            <div className="mt-5 flex flex-col items-start gap-3 text-xs font-medium text-muted-foreground">
+              <a href="#marketplace" className="transition-colors hover:text-foreground">Marketplace</a>
+              <a href="#utilization" className="transition-colors hover:text-foreground">Utilization paths</a>
+              <a href="#how-it-works" className="transition-colors hover:text-foreground">How it works</a>
+              <a href="#smartmatch" className="transition-colors hover:text-foreground">SmartMatch</a>
             </div>
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#2b2b2b]">Workspace</p>
-            <div className="mt-4 flex flex-col items-start gap-3 text-xs font-medium text-[#2b2b2b]">
-              <Link to="/app" className="hover:text-[#0d0d0d]">Open workspace</Link>
-              <span>RENT · SELL · REUSE</span>
+            <p className="editorial-eyebrow">Workspace</p>
+            <div className="mt-5 flex flex-col items-start gap-3 text-xs font-medium text-muted-foreground">
+              <Link to="/app" className="transition-colors hover:text-foreground">Open workspace</Link>
+              <Link to="/app/assets" className="transition-colors hover:text-foreground">List an asset</Link>
+              <Link to="/app/marketplace" className="transition-colors hover:text-foreground">Browse listings</Link>
             </div>
           </div>
         </div>
-        <div className="border-t border-[#2b2b2b]/[0.16]">
-          <div className="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-4 text-[11px] text-[#2b2b2b] sm:px-8 md:flex-row md:items-center md:justify-between">
+        <div className="border-t border-border">
+          <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-5 py-5 text-[10px] text-muted-foreground sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
             <span>© {new Date().getFullYear()} AssetLoop. All rights reserved.</span>
-            <span>Make every asset work harder.</span>
+            <span>Make room for what&apos;s next.</span>
           </div>
         </div>
       </footer>
