@@ -7,12 +7,12 @@ import { LandingPage } from '@/features/landing/LandingPage'
 import { OverviewPage } from '@/features/dashboard/OverviewPage'
 import { AssetsPage } from '@/features/assets/AssetsPage'
 import { MarketplacePage } from '@/features/marketplace/MarketplacePage'
+import { SmartMatchPage } from '@/features/smartmatch/SmartMatchPage'
 import {
   AnalyticsPage,
   BookingsPage,
   RequestsPage,
   SettingsPage,
-  SmartMatchPage,
 } from '@/features/workspace/WorkspacePages'
 
 /**
