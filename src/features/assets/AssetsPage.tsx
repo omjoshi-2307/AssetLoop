@@ -379,8 +379,8 @@ export function AssetsPage() {
           </div>
           <form onSubmit={submit} className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              <Field label="Asset name" error={errors.title}>
-                <Input value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="e.g. Portable projector" aria-invalid={Boolean(errors.title)} />
+              <Field label="Asset name" error={errors.title} errorId="asset-title-error">
+                <Input id="asset-title" aria-describedby={errors.title ? "asset-title-error" : undefined} value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="e.g. Portable projector" aria-invalid={Boolean(errors.title)} />
               </Field>
               <Field label="Category">
                 <select className={selectClass} value={form.category} onChange={(event) => updateForm('category', event.target.value as AssetCategory)}>
@@ -399,15 +399,15 @@ export function AssetsPage() {
                   {(['New', 'Good', 'Fair', 'Needs repair'] as const).map((item) => <option key={item}>{item}</option>)}
                 </select>
               </Field>
-              <Field label="Total quantity" error={errors.quantity}>
-                <Input type="number" min="1" step="1" value={form.quantity} onChange={(event) => updateForm('quantity', event.target.value)} aria-invalid={Boolean(errors.quantity)} />
+              <Field label="Total quantity" error={errors.quantity} errorId="asset-quantity-error">
+                <Input id="asset-quantity" aria-describedby={errors.quantity ? "asset-quantity-error" : undefined} type="number" min="1" step="1" value={form.quantity} onChange={(event) => updateForm('quantity', event.target.value)} aria-invalid={Boolean(errors.quantity)} />
               </Field>
-              <Field label={form.path === 'RENT' ? 'Rental rate per unit (INR)' : 'Asking price / value per unit (INR)'} error={errors.price}>
-                <Input type="number" min="0" step="1" value={form.price} onChange={(event) => updateForm('price', event.target.value)} placeholder="0" aria-invalid={Boolean(errors.price)} />
+              <Field label={form.path === 'RENT' ? 'Rental rate per unit (INR)' : 'Asking price / value per unit (INR)'} error={errors.price} errorId="asset-price-error">
+                <Input id="asset-price" aria-describedby={errors.price ? "asset-price-error" : undefined} type="number" min="0" step="1" value={form.price} onChange={(event) => updateForm('price', event.target.value)} placeholder="0" aria-invalid={Boolean(errors.price)} />
               </Field>
               {form.path === 'RENT' ? (
-                <Field label="Rental billing period" error={errors.priceUnit}>
-                  <select className={selectClass} value={form.priceUnit} onChange={(event) => updateForm('priceUnit', event.target.value as AssetPriceUnit)}>
+                <Field label="Rental billing period" error={errors.priceUnit} errorId="asset-price-unit-error">
+                  <select id="asset-price-unit" aria-invalid={Boolean(errors.priceUnit)} aria-describedby={errors.priceUnit ? "asset-price-unit-error" : undefined} className={selectClass} value={form.priceUnit} onChange={(event) => updateForm('priceUnit', event.target.value as AssetPriceUnit)}>
                     <option value="per_day">Per day</option>
                     <option value="per_week">Per week (7-day blocks)</option>
                     <option value="per_30_days">Per 30 days</option>
