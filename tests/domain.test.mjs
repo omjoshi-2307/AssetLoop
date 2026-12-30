@@ -166,3 +166,13 @@ test('SmartMatch retains ineligible suppliers and explains zero availability or 
   assert.equal(results[0].eligibility, 'ineligible')
   assert.ok(results[0].warnings.some((warning) => warning.includes('dates')))
 })
+
+test('zero-cost REUSE listings remain affordable when a budget is specified', () => {
+  const freeReuse = { ...asset, path: 'REUSE', price: 0, priceUnit: 'per_unit' }
+  const reuseRequirement = { ...requirement, path: 'REUSE', budget: 1000, quantity: 3 }
+  const results = matchRequirement(reuseRequirement, {
+    assets: [freeReuse], requirements: [], requests: [], bookings: [],
+  })
+  assert.equal(results[0].eligibility, 'eligible')
+  assert.equal(results[0].maxAffordableQuantity, 3)
+})
