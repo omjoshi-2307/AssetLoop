@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  ArrowUpRight,
   Boxes,
   CalendarClock,
   ChartNoAxesCombined,
