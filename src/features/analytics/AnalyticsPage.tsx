@@ -1,0 +1,184 @@
+import { BarChart3, Boxes, CalendarClock, Layers3, PackageCheck, type LucideIcon } from 'lucide-react'
+import { PageHeading, Status } from '@/components/workspace/WorkspacePrimitives'
+import { useWorkspaceState } from '@/features/workspace/store'
+import type { AssetCategory, UtilizationPath } from '@/features/workspace/domain'
+
+const PATHS: UtilizationPath[] = ['RENT', 'SELL', 'REUSE']
+
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(value)
+}
+
+function BreakdownRow({
+  label,
+  count,
+  total,
+}: {
+  label: string
+  count: number
+  total: number
+}) {
+  const percentage = total > 0 ? Math.round((count / total) * 100) : 0
+
+  return (
+    <div className="space-y-2 py-3">
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <span className="font-medium text-foreground">{label}</span>
+        <span className="shrink-0 tabular-nums text-muted-foreground">
+          {formatNumber(count)} <span className="text-muted-foreground/70">· {percentage}%</span>
+        </span>
+      </div>
+      <div
+        className="h-1.5 overflow-hidden rounded-full bg-secondary"
+        role="img"
+        aria-label={`${label}: ${count} of ${total}, ${percentage} percent`}
+      >
+        <div className="h-full rounded-full bg-foreground/75 transition-[width] duration-300" style={{ width: `${percentage}%` }} />
+      </div>
+    </div>
+  )
+}
+
+function Metric({
+  label,
+  value,
+  detail,
+  icon: Icon,
+}: {
+  label: string
+  value: string
+  detail: string
+  icon: LucideIcon
+}) {
+  return (
+    <article className="surface-panel min-h-36 p-5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-muted-foreground">{label}</p>
+        <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+      </div>
+      <p className="mt-5 text-3xl font-semibold tracking-[-0.055em] text-foreground tabular-nums">{value}</p>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">{detail}</p>
+    </article>
+  )
+}
+
+export function AnalyticsPage() {
+  const state = useWorkspaceState()
+  const totalUnits = state.assets.reduce((sum, asset) => sum + asset.quantity, 0)
+  const availableUnits = state.assets.reduce((sum, asset) => sum + Math.min(asset.quantity, Math.max(0, asset.availableQuantity)), 0)
+  const availabilityRate = totalUnits > 0 ? Math.round((availableUnits / totalUnits) * 100) : 0
+  const pathCounts = PATHS.map((path) => ({
+    path,
+    count: state.assets.filter((asset) => asset.path === path).length,
+    units: state.assets.filter((asset) => asset.path === path).reduce((sum, asset) => sum + asset.quantity, 0),
+  }))
+  const categories = [...new Set(state.assets.map((asset) => asset.category))].sort() as AssetCategory[]
+  const categoryCounts = categories.map((category) => ({
+    category,
+    count: state.assets.filter((asset) => asset.category === category).length,
+  }))
+  const bookingStatuses = ['Upcoming', 'Active', 'Completed', 'Cancelled'] as const
+  const requestStatuses = ['Pending', 'Approved', 'Declined', 'Cancelled'] as const
+
+  return (
+    <div className="space-y-8">
+      <PageHeading
+        eyebrow="AssetLoop / Intelligence"
+        title="Analytics"
+        description="A current snapshot of listed inventory and workflow activity. Every figure is calculated from records available to this workspace; no historical or estimated business metrics are shown."
+      />
+
+      <section aria-label="Inventory overview" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric label="Asset listings" value={formatNumber(state.assets.length)} detail="Listings currently loaded" icon={Boxes} />
+        <Metric label="Units listed" value={formatNumber(totalUnits)} detail="Across all loaded listings" icon={Layers3} />
+        <Metric label="Units available" value={formatNumber(availableUnits)} detail="As reported by listing records" icon={PackageCheck} />
+        <Metric label="Availability" value={`${availabilityRate}%`} detail="Available units divided by listed units" icon={BarChart3} />
+      </section>
+
+      <section className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
+        <div className="surface-panel p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+            <div>
+              <p className="editorial-eyebrow">Supply composition</p>
+              <h2 className="mt-2 text-lg font-semibold tracking-tight text-foreground">Utilization paths</h2>
+              <p className="mt-1 text-xs text-muted-foreground">Listing count by RENT, SELL, and REUSE.</p>
+            </div>
+            <Status>{formatNumber(state.assets.length)} listings</Status>
+          </div>
+          {state.assets.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">No asset listings are available to analyze yet.</p>
+          ) : (
+            <div className="divide-y divide-border">
+              {pathCounts.map(({ path, count }) => (
+                <BreakdownRow key={path} label={path} count={count} total={state.assets.length} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="surface-panel p-5 sm:p-6">
+          <div className="border-b border-border pb-4">
+            <p className="editorial-eyebrow">Inventory profile</p>
+            <h2 className="mt-2 text-lg font-semibold tracking-tight text-foreground">By category</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Share of loaded listings in each category.</p>
+          </div>
+          {categoryCounts.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">Category distribution appears when listings are available.</p>
+          ) : (
+            <div className="divide-y divide-border">
+              {categoryCounts.map(({ category, count }) => (
+                <BreakdownRow key={category} label={category} count={count} total={state.assets.length} />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="surface-panel p-5 sm:p-6">
+        <div className="flex items-center gap-3 border-b border-border pb-4">
+          <CalendarClock className="size-4 text-muted-foreground" aria-hidden="true" />
+          <div>
+            <p className="editorial-eyebrow">Workflow activity</p>
+            <h2 className="mt-1 text-lg font-semibold tracking-tight text-foreground">Local request and booking records</h2>
+          </div>
+        </div>
+        <div className="grid gap-6 pt-5 md:grid-cols-2">
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-foreground">Requests</h3>
+              <span className="text-xs tabular-nums text-muted-foreground">{formatNumber(state.requests.length)} total</span>
+            </div>
+            {requestStatuses.map((status) => {
+              const count = state.requests.filter((request) => request.status === status).length
+              return (
+                <div key={status} className="flex items-center justify-between border-b border-border py-2.5 text-xs last:border-0">
+                  <span className="text-muted-foreground">{status}</span>
+                  <span className="font-medium tabular-nums text-foreground">{formatNumber(count)}</span>
+                </div>
+              )
+            })}
+          </div>
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-foreground">Bookings</h3>
+              <span className="text-xs tabular-nums text-muted-foreground">{formatNumber(state.bookings.length)} total</span>
+            </div>
+            {bookingStatuses.map((status) => {
+              const count = state.bookings.filter((booking) => booking.status === status).length
+              return (
+                <div key={status} className="flex items-center justify-between border-b border-border py-2.5 text-xs last:border-0">
+                  <span className="text-muted-foreground">{status}</span>
+                  <span className="font-medium tabular-nums text-foreground">{formatNumber(count)}</span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
+      <p className="text-[10px] leading-5 text-muted-foreground">
+        Data scope: asset listings include the records currently loaded from the shared marketplace and any local drafts. Requests and bookings shown here are records cached in this browser. This page does not calculate revenue, savings, environmental impact, or historical trends.
+      </p>
+    </div>
+  )
+}
