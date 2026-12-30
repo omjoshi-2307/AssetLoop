@@ -16,7 +16,7 @@ import {
   type UtilizationPath,
 } from '@/features/workspace/domain'
 import { fetchSharedAssets } from '@/features/workspace/api'
-import { localDateString } from '@/lib/dates'
+import { isValidDateRange, localDateString } from '@/lib/dates'
 import { formatCurrency as formatMoney } from '@/lib/format'
 import {
   updateWorkspaceState,
@@ -181,7 +181,7 @@ export function MarketplacePage() {
     setRefreshing(true)
     setNotice('')
     try {
-      if (!startDate || !endDate || endDate < startDate) {
+      if (!isValidDateRange(startDate, endDate)) {
         setNotice('Choose a valid availability date range.')
         return
       }
