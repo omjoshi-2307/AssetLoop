@@ -32,7 +32,7 @@ export default async function handler(req, res) {
     const db = getDatabase()
     const [assetResult, requirementResult, itemResult] = await Promise.all([
       db.from('asset_listings')
-        .select('id,path,category,quantity,available_quantity,condition,price,currency,status,available_from,available_to')
+        .select('id,path,category,quantity,available_quantity,condition,price,currency,price_unit,status,available_from,available_to')
         .eq('id', assetId).maybeSingle(),
       db.from('requirements')
         .select('id,title,path,category,quantity,condition,location,budget,currency,start_date,end_date')
@@ -61,7 +61,13 @@ export default async function handler(req, res) {
     const conditionRank = { 'Needs repair': 0, Fair: 1, Good: 2, New: 3 }
     const meetsCondition = target.condition === 'Any' ||
       conditionRank[asset.condition] >= conditionRank[target.condition]
-    const totalCost = Number(asset.price) * quantity
+    const durationDays = (Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86_400_000 + 1
+    const pricePeriods = asset.path !== 'RENT' || asset.price_unit === 'per_unit'
+      ? 1
+      : asset.price_unit === 'per_day' ? durationDays
+        : asset.price_unit === 'per_week' ? Math.ceil(durationDays / 7)
+          : asset.price_unit === 'per_30_days' ? Math.ceil(durationDays / 30) : 1
+    const totalCost = Number(asset.price) * quantity * pricePeriods
     const withinBudget = target.budget === null ||
       (asset.currency.trim() === target.currency.trim() && totalCost <= Number(target.budget))
 
