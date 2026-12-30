@@ -20,9 +20,9 @@ export function AssetLoopBrand({
     <div className={cn('flex min-w-0 items-center gap-3', className)}>
       <span
         className={cn(
-          'flex shrink-0 items-center justify-center rounded-xl',
+          'flex shrink-0 items-center justify-center rounded-lg',
           size === 'sm' ? 'size-8' : 'size-9',
-          isDark ? 'bg-[#e6e6e6] text-[#0d0d0d]' : 'bg-[#0d0d0d] text-[#e6e6e6]',
+          isDark ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground',
         )}
         aria-hidden="true"
       >
@@ -32,8 +32,8 @@ export function AssetLoopBrand({
         </svg>
       </span>
       {!compact && (
-        <span className={cn('truncate text-[19px] font-semibold tracking-tight', isDark ? 'text-[#e6e6e6]' : 'text-[#0d0d0d]')}>
-          assetloop<span className="text-[#2b2b2b]">.</span>
+        <span className="truncate text-[19px] font-semibold tracking-tight text-foreground">
+          assetloop<span className="text-muted-foreground">.</span>
         </span>
       )}
     </div>

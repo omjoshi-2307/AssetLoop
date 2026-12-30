@@ -1,7 +1,4 @@
-import {
-  Bell,
-  Menu,
-} from 'lucide-react'
+import { Bell, Menu } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { AssetLoopBrand } from '@/components/brand/AssetLoopBrand'
 import { Button } from '@/components/ui/button'
@@ -14,6 +11,7 @@ import {
 } from '@/components/ui/popover'
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -24,8 +22,9 @@ import { APP_ROUTES } from '@/config/navigation'
 import { cn } from '@/lib/utils'
 
 /**
- * Brand-led workspace masthead with a dedicated primary navigation row.
- * The navigation moves to a drawer on smaller screens instead of compressing labels.
+ * Editorial workspace masthead.
+ * Desktop keeps primary navigation in the top bar; compact screens use a drawer.
+ * Notification UI remains an honest placeholder until a real notification service exists.
  */
 export function AppHeader() {
   const location = useLocation()
@@ -34,10 +33,11 @@ export function AppHeader() {
       ? location.pathname === '/app'
       : location.pathname.startsWith(route.path),
   )
+
   return (
-    <header className="sticky top-0 z-40 border-b border-[#2b2b2b]/15 bg-[#e6e6e6]">
-      <div className="mx-auto flex h-[68px] max-w-[1480px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 items-center gap-4">
+    <header className="sticky top-0 z-40 border-b border-border/90 bg-background/95 backdrop-blur-xl supports-[backdrop-filter]:bg-background/85">
+      <div className="mx-auto flex min-h-[72px] w-full max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-3">
           <Sheet>
             <SheetTrigger
               render={
@@ -45,49 +45,97 @@ export function AppHeader() {
                   type="button"
                   variant="outline"
                   size="icon"
-                  className="size-10 shrink-0 border-[#2b2b2b]/20 bg-transparent text-[#0d0d0d] xl:hidden"
+                  className="size-10 shrink-0 border-border bg-transparent text-foreground hover:bg-secondary lg:hidden"
                   aria-label="Open workspace navigation"
                 />
               }
             >
-              <Menu className="size-4" aria-hidden="true" />
+              <Menu className="size-[18px]" aria-hidden="true" />
             </SheetTrigger>
-            <SheetContent side="left" className="w-[min(88vw,340px)] border-r border-[#2b2b2b]/15 bg-[#e6e6e6] p-0 text-[#0d0d0d]">
-              <SheetHeader className="border-b border-[#2b2b2b]/15 px-5 py-5">
+            <SheetContent side="left" className="w-[min(88vw,360px)] border-r border-border bg-background p-0 text-foreground">
+              <SheetHeader className="border-b border-border px-6 py-6 text-left">
                 <SheetTitle><AssetLoopBrand /></SheetTitle>
-                <SheetDescription className="text-[#2b2b2b]">Business workspace navigation</SheetDescription>
+                <SheetDescription className="text-muted-foreground">
+                  Workspace navigation
+                </SheetDescription>
               </SheetHeader>
               <nav aria-label="Mobile workspace navigation" className="flex flex-col gap-1 p-4">
                 {APP_ROUTES.map((route) => {
                   const Icon = route.icon
                   return (
-                    <NavLink
+                    <SheetClose
                       key={route.id}
-                      to={route.path}
-                      end={route.path === '/app'}
-                      className={({ isActive }) => cn(
-                        'flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium transition-colors',
-                        isActive ? 'bg-[#0d0d0d] text-[#e6e6e6]' : 'text-[#2b2b2b] hover:bg-[#2b2b2b]/10 hover:text-[#0d0d0d]',
-                      )}
+                      render={
+                        <NavLink
+                          to={route.path}
+                          end={route.path === '/app'}
+                          className={({ isActive }) => cn(
+                            'group flex min-h-12 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
+                            isActive
+                              ? 'bg-primary text-primary-foreground'
+                              : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+                          )}
+                        />
+                      }
                     >
-                      <Icon className="size-4" aria-hidden="true" />
+                      <Icon className="size-4 shrink-0" aria-hidden="true" />
                       {route.label}
-                    </NavLink>
+                    </SheetClose>
                   )
                 })}
               </nav>
+              <div className="mt-auto border-t border-border px-6 py-5">
+                <p className="editorial-eyebrow">AssetLoop workspace</p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Put existing resources to better use.
+                </p>
+              </div>
             </SheetContent>
           </Sheet>
 
           <Link to="/app" aria-label="AssetLoop workspace home" className="shrink-0">
             <AssetLoopBrand />
           </Link>
-          <span className="hidden h-8 w-px bg-[#2b2b2b]/20 md:block" />
-          <div className="hidden min-w-0 md:block">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#2b2b2b]/75">Workspace</p>
-            <p className="truncate text-sm font-medium text-[#0d0d0d]">{activeRoute?.label ?? 'Overview'}</p>
+
+          <span className="hidden h-8 w-px bg-border md:block" />
+          <div className="hidden min-w-0 md:block lg:hidden">
+            <p className="editorial-eyebrow">Workspace</p>
+            <p className="truncate text-sm font-medium text-foreground">
+              {activeRoute?.label ?? 'Overview'}
+            </p>
           </div>
         </div>
+
+        <nav aria-label="Primary workspace navigation" className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex">
+          {APP_ROUTES.map((route) => {
+            const Icon = route.icon
+            return (
+              <NavLink
+                key={route.id}
+                to={route.path}
+                end={route.path === '/app'}
+                className={({ isActive }) => cn(
+                  'group relative inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors 2xl:px-3.5',
+                  isActive
+                    ? 'bg-secondary text-foreground'
+                    : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground',
+                )}
+              >
+                <Icon className="size-4 shrink-0 opacity-75 transition-transform duration-200 group-hover:scale-105" aria-hidden="true" />
+                {route.label}
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute inset-x-3 -bottom-[17px] h-[2px] origin-center rounded-full bg-foreground transition-transform duration-300',
+                    location.pathname === route.path || (route.path !== '/app' && location.pathname.startsWith(route.path))
+                      ? 'scale-x-100'
+                      : 'scale-x-0',
+                  )}
+                />
+              </NavLink>
+            )
+          })}
+        </nav>
 
         <div className="flex shrink-0 items-center gap-2">
           <Popover>
@@ -97,54 +145,30 @@ export function AppHeader() {
                   type="button"
                   variant="outline"
                   size="icon"
-                  className="size-10 border-[#2b2b2b]/20 bg-transparent text-[#0d0d0d]"
+                  className="size-10 border-border bg-transparent text-foreground hover:bg-secondary"
                   aria-label="Open notifications"
                 />
               }
             >
-              <Bell className="size-4" aria-hidden="true" />
+              <Bell className="size-[17px]" aria-hidden="true" />
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-72 border-[#2b2b2b]/15 bg-[#e6e6e6] text-[#0d0d0d]">
+            <PopoverContent align="end" className="w-72 border-border bg-popover text-popover-foreground">
               <PopoverHeader>
                 <PopoverTitle className="text-sm">Notifications</PopoverTitle>
-                <p className="text-xs text-[#2b2b2b]">Not connected yet</p>
+                <p className="text-xs text-muted-foreground">Not connected yet</p>
               </PopoverHeader>
-              <div className="py-6 text-center text-sm text-[#2b2b2b]">
-                Notifications will appear here when request and booking workflows are connected.
+              <div className="py-6 text-center text-sm leading-relaxed text-muted-foreground">
+                Notifications will appear here when a notification service is connected.
               </div>
             </PopoverContent>
           </Popover>
           <Link
             to="/app/assets"
-            className="inline-flex h-10 items-center rounded-md bg-[#0d0d0d] px-4 text-sm font-semibold text-[#e6e6e6] transition-colors hover:bg-[#2b2b2b]"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <span className="hidden sm:inline">Assets</span>
-            <span className="sm:hidden">Assets</span>
+            <span>List an asset</span>
           </Link>
         </div>
-      </div>
-
-      <div className="hidden border-t border-[#2b2b2b]/10 xl:block">
-        <nav aria-label="Primary workspace navigation" className="mx-auto flex h-12 max-w-[1480px] items-stretch gap-1 px-8">
-          {APP_ROUTES.map((route) => {
-            const Icon = route.icon
-            return (
-              <NavLink
-                key={route.id}
-                to={route.path}
-                end={route.path === '/app'}
-                className={({ isActive }) => cn(
-                  'relative inline-flex items-center gap-2 px-3 text-xs font-medium transition-colors',
-                  isActive ? 'text-[#0d0d0d]' : 'text-[#2b2b2b]/80 hover:text-[#0d0d0d]',
-                  isActive && 'after:absolute after:inset-x-3 after:bottom-0 after:h-[2px] after:bg-[#0d0d0d]',
-                )}
-              >
-                <Icon className="size-3.5" aria-hidden="true" />
-                {route.label}
-              </NavLink>
-            )
-          })}
-        </nav>
       </div>
     </header>
   )
