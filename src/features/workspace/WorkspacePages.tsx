@@ -6,12 +6,12 @@ import {
 import { Link } from 'react-router-dom'
 import {
   ASSET_CATEGORIES, matchRequirement,
-  validateAsset, validateRequirement,
+  validateRequirement,
   type AssetCategory, type AssetCondition, type Requirement, type RequirementItem, type UtilizationPath,
 } from './domain'
 import { updateWorkspaceState, useWorkspaceState } from './store'
 import { Empty, Field, LocalDataNote, Notice, PageHeading, Status } from '@/components/workspace/WorkspacePrimitives'
-import { fetchSharedAssets, createAssetListing, createRequirementRecord, createAssetRequest, fetchOwnerRequests, decideOwnerRequest, createOwnerBooking, fetchOwnerBookings, updateOwnerBooking, fetchRequesterHistory, type OwnerRequest, type OwnerBooking, type RequesterHistory } from './api'
+import { fetchSharedAssets, createRequirementRecord, createAssetRequest, fetchOwnerRequests, decideOwnerRequest, createOwnerBooking, fetchOwnerBookings, updateOwnerBooking, fetchRequesterHistory, type OwnerRequest, type OwnerBooking, type RequesterHistory } from './api'
 
 const fieldClass = 'h-10 w-full min-w-0 border border-[#2b2b2b]/25 bg-white px-3 text-xs text-[#0d0d0d] outline-none placeholder:text-[#2b2b2b]/55 focus:border-[#0d0d0d]'
 const buttonClass = 'inline-flex h-10 items-center justify-center gap-2 bg-[#0d0d0d] px-4 text-xs font-semibold text-[#e6e6e6] transition-colors hover:bg-[#2b2b2b] disabled:cursor-not-allowed disabled:opacity-40'
@@ -22,71 +22,6 @@ function formatMoney(value: number, currency: string) {
 }
 function today() {
   return new Date().toISOString().slice(0, 10)
-}
-
-export function AssetsPage() {
-  const state = useWorkspaceState()
-  const [open, setOpen] = useState(false)
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [message, setMessage] = useState('')
-  const [ownerAccessKey, setOwnerAccessKey] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [form, setForm] = useState({
-    title: '', description: '', category: 'Computing equipment' as AssetCategory,
-    path: 'RENT' as UtilizationPath, quantity: '1', condition: 'Good' as AssetCondition,
-    location: '', price: '', currency: 'INR', availableFrom: today(),
-    availableTo: today(), contactName: '', contactEmail: '',
-  })
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const input = { ...form, quantity: Number(form.quantity), price: Number(form.price) }
-    const validation = validateAsset(input)
-    setErrors(validation.errors)
-    if (!validation.valid || submitting) return
-    setSubmitting(true)
-    try {
-      const created = await createAssetListing({
-        ...input, title: input.title.trim(), description: input.description.trim(),
-        location: input.location.trim(), contactName: input.contactName.trim(),
-        contactEmail: input.contactEmail.trim(),
-      })
-      updateWorkspaceState((current) => ({ ...current, assets: [created.asset, ...current.assets] }))
-      setOwnerAccessKey(created.ownerAccessKey)
-      setMessage('Asset listing published. Save the owner access key now; it is shown only once.')
-      setOpen(false)
-      setForm({ title: '', description: '', category: 'Computing equipment', path: 'RENT', quantity: '1', condition: 'Good', location: '', price: '', currency: 'INR', availableFrom: today(), availableTo: today(), contactName: '', contactEmail: '' })
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'The listing could not be published. Please try again.')
-    } finally { setSubmitting(false) }
-  }
-  return <div className="space-y-8">
-    <PageHeading eyebrow="AssetLoop / Operations" title="Published assets" description="Browse active business resources available across the shared AssetLoop marketplace. Owner-only listing controls are not enabled in this no-account version." action={<button className={buttonClass} onClick={() => setOpen((value) => !value)}><Plus className="size-4" /> Add asset</button>} />
-    <Notice>Published listings are saved in the shared AssetLoop database. Owner contact details are kept out of public marketplace responses.</Notice>
-    {message ? <p role="status" className="text-xs font-semibold text-[#0d0d0d]">{message}</p> : null}
-    {ownerAccessKey ? <section className="space-y-3 border border-[#2b2b2b]/30 p-5"><h2 className="text-sm font-semibold text-[#0d0d0d]">Your one-time owner access key</h2><p className="text-xs leading-5 text-[#2b2b2b]">This key controls requests for the listing you just created. Anyone who has it can approve or decline those requests. Store it somewhere private; AssetLoop cannot show it again.</p><code className="block break-all bg-[#e6e6e6] p-3 text-xs text-[#0d0d0d]">{ownerAccessKey}</code><div className="flex flex-wrap gap-2"><button className={buttonClass} onClick={() => navigator.clipboard.writeText(ownerAccessKey)}>Copy owner key</button><button className={quietButtonClass} onClick={() => setOwnerAccessKey('')}>I saved it</button></div></section> : null}
-    {open ? <form onSubmit={submit} className="space-y-5 border border-[#2b2b2b]/25 p-5 sm:p-7">
-      <div><h2 className="text-lg font-semibold text-[#0d0d0d]">Create an asset listing</h2><p className="mt-1 text-xs text-[#2b2b2b]">Describe the resource and how another business can use it.</p></div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Asset name" error={errors.title}><input className={fieldClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Portable projector" /></Field>
-        <Field label="Category"><select className={fieldClass} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as AssetCategory })}>{ASSET_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></Field>
-        <Field label="Utilization path"><select className={fieldClass} value={form.path} onChange={(e) => setForm({ ...form, path: e.target.value as UtilizationPath })}><option value="RENT">RENT · Temporary access</option><option value="SELL">SELL · Permanent transfer</option><option value="REUSE">REUSE · Give resource another life</option></select></Field>
-        <Field label="Condition"><select className={fieldClass} value={form.condition} onChange={(e) => setForm({ ...form, condition: e.target.value as AssetCondition })}>{(['New', 'Good', 'Fair', 'Needs repair'] as const).map((condition) => <option key={condition}>{condition}</option>)}</select></Field>
-        <Field label="Total quantity" error={errors.quantity}><input className={fieldClass} type="number" min="1" step="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></Field>
-        <Field label={form.path === 'RENT' ? 'Rate per unit (INR)' : 'Asking price / value (INR)'} error={errors.price}><input className={fieldClass} type="number" min="0" step="1" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="0" /></Field>
-        <Field label="Location" error={errors.location}><input className={fieldClass} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="City or service area" /></Field>
-        <Field label="Available from"><input className={fieldClass} type="date" value={form.availableFrom} onChange={(e) => setForm({ ...form, availableFrom: e.target.value })} /></Field>
-        <Field label="Available until" error={errors.availableTo}><input className={fieldClass} type="date" value={form.availableTo} onChange={(e) => setForm({ ...form, availableTo: e.target.value })} /></Field>
-        <Field label="Contact name" error={errors.contactName}><input className={fieldClass} value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} /></Field>
-        <Field label="Contact email" error={errors.contactEmail}><input className={fieldClass} type="email" value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} /></Field>
-        <div className="sm:col-span-2"><Field label="Description" error={errors.description}><textarea className="min-h-24 w-full border border-[#2b2b2b]/25 bg-white p-3 text-xs outline-none focus:border-[#0d0d0d]" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Include specifications, included accessories and handover notes." /></Field></div>
-      </div>
-      <div className="flex flex-wrap gap-2"><button className={buttonClass} type="submit" disabled={submitting}>{submitting ? 'Publishing…' : 'Publish listing'}</button><button className={quietButtonClass} type="button" onClick={() => setOpen(false)}>Cancel</button></div>
-    </form> : null}
-    <section className="space-y-4"><div className="flex items-end justify-between"><div><h2 className="text-base font-semibold text-[#0d0d0d]">Published inventory</h2><p className="mt-1 text-xs text-[#2b2b2b]">{state.assets.length} listing{state.assets.length === 1 ? '' : 's'} in this workspace</p></div></div>
-      {state.assets.length === 0 ? <Empty title="No assets listed yet" detail="Add your first underused business resource. It will be published to the shared marketplace." /> :
-      <div className="divide-y divide-[#2b2b2b]/15 border-y border-[#2b2b2b]/20">{state.assets.map((asset) => <article key={asset.id} className="grid gap-3 py-5 sm:grid-cols-[1fr_auto]"><div><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-[#0d0d0d]">{asset.title}</h3><Status>{asset.path}</Status><Status>{asset.condition}</Status></div><p className="mt-2 text-xs leading-5 text-[#2b2b2b]">{asset.description}</p><p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#2b2b2b]"><span>{asset.category}</span><span>{asset.quantity} units</span><span><MapPin className="mr-1 inline size-3" />{asset.location}</span><span>{asset.availableFrom} – {asset.availableTo}</span></p></div><div className="flex items-start gap-3 sm:flex-col sm:items-end"><p className="text-sm font-semibold text-[#0d0d0d]">{formatMoney(asset.price, asset.currency)} <span className="text-[10px] font-normal text-[#2b2b2b]">/ unit</span></p><Status>Published</Status></div></article>)}</div>}
-    </section>
-  </div>
 }
 
 export function MarketplacePage() {
