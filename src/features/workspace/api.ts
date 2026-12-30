@@ -205,7 +205,7 @@ export async function fetchManagedAsset(ownerAccessKey: string): Promise<{ asset
 
 export type UpdateManagedAsset = Pick<ManagedAsset,
   'title' | 'description' | 'category' | 'condition' | 'location' |
-  'price' | 'currency' | 'availableFrom' | 'availableTo' | 'status'
+  'price' | 'currency' | 'priceUnit' | 'availableFrom' | 'availableTo' | 'status'
 >
 
 export async function updateManagedAsset(ownerAccessKey: string, input: UpdateManagedAsset): Promise<ManagedAsset> {
