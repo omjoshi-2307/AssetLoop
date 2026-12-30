@@ -238,21 +238,26 @@ function readState(): AssetLoopState {
       return EMPTY_STATE
     }
 
+    let normalized: ReturnType<typeof normalizeWorkspaceState>
     try {
-      const normalized = normalizeWorkspaceState(JSON.parse(legacy))
-      const envelope = JSON.stringify({
-        schemaVersion: SCHEMA_VERSION,
-        exportedAt: new Date().toISOString(),
-        state: normalized.state,
-      })
-      window.localStorage.setItem(STORAGE_KEY, envelope)
-      window.localStorage.removeItem(LEGACY_STORAGE_KEY)
-      storageStatus = normalized.discardedRecords ? 'recovered' : 'migrated'
-      return normalized.state
+      normalized = normalizeWorkspaceState(JSON.parse(legacy))
     } catch {
       storageStatus = 'corrupt'
       return EMPTY_STATE
     }
+
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        schemaVersion: SCHEMA_VERSION,
+        migratedAt: new Date().toISOString(),
+        state: normalized.state,
+      }))
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY)
+      storageStatus = normalized.discardedRecords ? 'recovered' : 'migrated'
+    } catch {
+      storageStatus = 'unavailable'
+    }
+    return normalized.state
   } catch {
     storageStatus = 'unavailable'
     return EMPTY_STATE
