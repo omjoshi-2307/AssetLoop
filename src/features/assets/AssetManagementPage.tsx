@@ -220,7 +220,7 @@ export function AssetManagementPage() {
                 </label>
                 <label className="space-y-1.5 text-xs font-medium text-foreground">Billing period
                   <select className={fieldClass} value={form.priceUnit} onChange={(event) => update('priceUnit', event.target.value as AssetPriceUnit)}>
-                    {form.path === 'RENT' ? <>
+                    {asset.path === 'RENT' ? <>
                       <option value="per_day">Per day</option>
                       <option value="per_week">Per week (7-day blocks)</option>
                       <option value="per_30_days">Per 30 days</option>
