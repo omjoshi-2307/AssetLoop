@@ -138,10 +138,10 @@ export function MarketplacePage() {
   const [view, setView] = useState<MarketplaceView>('grid')
   const [refreshing, setRefreshing] = useState(false)
   const [notice, setNotice] = useState('')
-  const [dateStart, setDateStart] = useState(today)
-  const [dateEnd, setDateEnd] = useState(today)
-  const [appliedDateStart, setAppliedDateStart] = useState(today)
-  const [appliedDateEnd, setAppliedDateEnd] = useState(today)
+  const [dateStart, setDateStart] = useState(localDateValue())
+  const [dateEnd, setDateEnd] = useState(localDateValue())
+  const [appliedDateStart, setAppliedDateStart] = useState(localDateValue())
+  const [appliedDateEnd, setAppliedDateEnd] = useState(localDateValue())
 
   const today = localDateValue()
   const publicListings = useMemo(
@@ -191,16 +191,16 @@ export function MarketplacePage() {
     setSort('recent')
   }
 
-  async function refreshMarketplace() {
+  async function refreshMarketplace(startDate = appliedDateStart, endDate = appliedDateEnd) {
     if (refreshing) return
     setRefreshing(true)
     setNotice('')
     try {
-      if (!dateStart || !dateEnd || dateEnd < dateStart) {
+      if (!startDate || !endDate || endDate < startDate) {
         setNotice('Choose a valid availability date range.')
         return
       }
-      const sharedAssets = await fetchSharedAssets(appliedDateStart, appliedDateEnd)
+      const sharedAssets = await fetchSharedAssets(startDate, endDate)
       updateWorkspaceState((current) => ({
         ...current,
         assets: [
@@ -208,7 +208,9 @@ export function MarketplacePage() {
           ...current.assets.filter((asset) => asset.storageScope === 'local'),
         ],
       }))
-      setNotice(`Marketplace availability refreshed for ${appliedDateStart} to ${appliedDateEnd}. The separate current-day quantity remains visible on each listing.`)
+      setAppliedDateStart(startDate)
+      setAppliedDateEnd(endDate)
+      setNotice(`Marketplace availability refreshed for ${startDate} to ${endDate}. The separate current-day quantity remains visible on each listing.`)
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Marketplace listings could not be refreshed.')
     } finally {
@@ -345,7 +347,7 @@ export function MarketplacePage() {
               </select>
             </Field>
           </div>
-          <button type="button" className={quietButtonClass} onClick={() => { setAppliedDateStart(dateStart); setAppliedDateEnd(dateEnd); void refreshMarketplace() }} disabled={refreshing || !dateStart || !dateEnd || dateEnd < dateStart}>
+          <button type="button" className={quietButtonClass} onClick={() => { void refreshMarketplace(dateStart, dateEnd) }} disabled={refreshing || !dateStart || !dateEnd || dateEnd < dateStart}>
             <RefreshCw className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
             {refreshing ? 'Refreshing…' : 'Refresh listings'}
           </button>
