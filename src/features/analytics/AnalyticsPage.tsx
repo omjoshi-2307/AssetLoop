@@ -70,7 +70,6 @@ export function AnalyticsPage() {
   })()
   const sharedAssets = state.assets.filter((asset) => asset.storageScope === 'shared')
   const localDrafts = state.assets.filter((asset) => asset.storageScope !== 'shared')
-  const totalUnits = state.assets.reduce((sum, asset) => sum + asset.quantity, 0)
   const currentAvailableUnits = state.assets.reduce((sum, asset) => {
     const inWindow = asset.availableFrom <= today && asset.availableTo >= today
     const availableToday = asset.storageScope === 'shared'
@@ -78,7 +77,6 @@ export function AnalyticsPage() {
       : asset.availableQuantity
     return sum + (inWindow ? Math.min(asset.quantity, Math.max(0, availableToday)) : 0)
   }, 0)
-  const availabilityRate = totalUnits > 0 ? Math.round((currentAvailableUnits / totalUnits) * 100) : 0
   const upcomingListings = state.assets.filter((asset) => asset.availableFrom > today && asset.availableTo >= today).length
   const fullyAllocatedToday = state.assets.filter((asset) =>
     asset.availableFrom <= today && asset.availableTo >= today &&
