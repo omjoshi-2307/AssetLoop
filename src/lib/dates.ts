@@ -5,10 +5,12 @@ export function localDateString(date = new Date()): string {
   return `${year}-${month}-${day}`
 }
 
+function isCalendarDate(value: string): boolean {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false
+  const timestamp = Date.parse(`${value}T00:00:00Z`)
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value
+}
+
 export function isValidDateRange(startDate: string, endDate: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(startDate) &&
-    /^\d{4}-\d{2}-\d{2}$/.test(endDate) &&
-    !Number.isNaN(Date.parse(`${startDate}T00:00:00Z`)) &&
-    !Number.isNaN(Date.parse(`${endDate}T00:00:00Z`)) &&
-    endDate >= startDate
+  return isCalendarDate(startDate) && isCalendarDate(endDate) && endDate >= startDate
 }
