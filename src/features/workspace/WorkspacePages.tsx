@@ -1,7 +1,7 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import {
-  Activity, ArrowRight, CalendarDays, Check, CircleHelp, Clock3,
-  MapPin, Package, Plus, Search, Sparkles, Trash2,
+  Activity, ArrowRight, CalendarDays, Check, Clock3,
+  MapPin, Plus, Search, Sparkles, Trash2,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
@@ -10,31 +10,26 @@ import {
   type AssetCategory, type AssetCondition, type Requirement, type RequirementItem, type UtilizationPath,
 } from './domain'
 import { updateWorkspaceState, useWorkspaceState } from './store'
+import { Empty, Field, LocalDataNote, Notice, PageHeading, Status } from '@/components/workspace/WorkspacePrimitives'
 import { fetchSharedAssets, createAssetListing, createRequirementRecord, createAssetRequest, fetchOwnerRequests, decideOwnerRequest, createOwnerBooking, fetchOwnerBookings, updateOwnerBooking, fetchRequesterHistory, type OwnerRequest, type OwnerBooking, type RequesterHistory } from './api'
 
 const fieldClass = 'h-10 w-full min-w-0 border border-[#2b2b2b]/25 bg-white px-3 text-xs text-[#0d0d0d] outline-none placeholder:text-[#2b2b2b]/55 focus:border-[#0d0d0d]'
 const buttonClass = 'inline-flex h-10 items-center justify-center gap-2 bg-[#0d0d0d] px-4 text-xs font-semibold text-[#e6e6e6] transition-colors hover:bg-[#2b2b2b] disabled:cursor-not-allowed disabled:opacity-40'
 const quietButtonClass = 'inline-flex h-9 items-center justify-center gap-2 border border-[#2b2b2b]/25 px-3 text-xs font-semibold text-[#0d0d0d] hover:bg-[#2b2b2b]/[0.06] disabled:opacity-40'
 
-function PageHeading({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) {
   return <div className="flex flex-col gap-5 border-b border-[#2b2b2b]/20 pb-7 sm:flex-row sm:items-end sm:justify-between"><div className="max-w-3xl"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#2b2b2b]">{eyebrow}</p><h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-[#0d0d0d] sm:text-4xl">{title}</h1><p className="mt-3 max-w-2xl text-sm leading-7 text-[#2b2b2b]">{description}</p></div>{action}</div>
 }
-function Field({ label, children, error }: { label: string; children: ReactNode; error?: string }) {
   return <label className="flex min-w-0 flex-col gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#2b2b2b]">{label}{children}{error ? <span className="text-[11px] font-medium normal-case tracking-normal text-[#0d0d0d]" role="alert">{error}</span> : null}</label>
 }
-function Notice({ children }: { children: ReactNode }) {
   return <div className="flex gap-3 border border-[#2b2b2b]/20 bg-[#2b2b2b]/[0.035] p-4 text-xs leading-6 text-[#2b2b2b]"><CircleHelp className="mt-1 size-4 shrink-0" aria-hidden="true" /><div>{children}</div></div>
 }
-function Empty({ title, detail }: { title: string; detail: string }) {
   return <div className="flex min-h-48 flex-col items-center justify-center border-y border-dashed border-[#2b2b2b]/25 px-5 py-10 text-center"><Package className="size-6 text-[#2b2b2b]" /><h3 className="mt-4 text-base font-semibold text-[#0d0d0d]">{title}</h3><p className="mt-2 max-w-md text-xs leading-6 text-[#2b2b2b]">{detail}</p></div>
 }
-function Status({ children }: { children: string }) {
   return <span className="inline-flex border border-[#2b2b2b]/25 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#2b2b2b]">{children}</span>
 }
 function formatMoney(value: number, currency: string) {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(value)
 }
-function LocalDataNote() {
   return <p className="text-[10px] leading-5 text-[#2b2b2b]">Requirements, requests and booking workspace details are cached in this browser. Published listings are shared through the database.</p>
 }
 function today() {
