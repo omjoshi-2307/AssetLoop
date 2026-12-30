@@ -3,7 +3,7 @@ import { ClipboardCopy, KeyRound, RefreshCw, Save, ShieldCheck } from 'lucide-re
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PageHeading } from '@/components/workspace/WorkspacePrimitives'
-import { ASSET_CATEGORIES, type AssetCondition } from '@/features/workspace/domain'
+import { ASSET_CATEGORIES, type AssetCondition, type AssetPriceUnit } from '@/features/workspace/domain'
 import {
   fetchManagedAsset,
   rotateManagedAssetKey,
@@ -17,7 +17,7 @@ const textAreaClass = 'min-h-28 w-full resize-y rounded-lg border border-input b
 
 type EditableAsset = Pick<ManagedAsset,
   'title' | 'description' | 'category' | 'condition' | 'location' |
-  'price' | 'currency' | 'availableFrom' | 'availableTo' | 'status'
+  'price' | 'currency' | 'priceUnit' | 'availableFrom' | 'availableTo' | 'status'
 >
 
 const CONDITIONS: AssetCondition[] = ['New', 'Good', 'Fair', 'Needs repair']
@@ -216,6 +216,16 @@ export function AssetManagementPage() {
                 </label>
                 <label className="space-y-1.5 text-xs font-medium text-foreground">Price per unit
                   <Input type="number" min="0" step="0.01" value={String(form.price)} onChange={(event) => update('price', Number(event.target.value))} required />
+                </label>
+                <label className="space-y-1.5 text-xs font-medium text-foreground">Billing period
+                  <select className={fieldClass} value={form.priceUnit} onChange={(event) => update('priceUnit', event.target.value as AssetPriceUnit)}>
+                    {form.path === 'RENT' ? <>
+                      <option value="per_day">Per day</option>
+                      <option value="per_week">Per week (7-day blocks)</option>
+                      <option value="per_30_days">Per 30 days</option>
+                      <option value="per_booking">Per booking</option>
+                    </> : <option value="per_unit">Per unit</option>}
+                  </select>
                 </label>
                 <label className="space-y-1.5 text-xs font-medium text-foreground">Currency
                   <Input value={form.currency} onChange={(event) => update('currency', event.target.value.toUpperCase())} maxLength={3} required />
