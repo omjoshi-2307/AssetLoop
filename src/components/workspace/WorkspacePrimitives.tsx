@@ -66,7 +66,7 @@ export function Empty({ title, detail }: { title: string; detail: string }) {
   )
 }
 
-export function Status({ children }: { children: string }) {
+export function Status({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex items-center rounded-full border border-border bg-secondary/45 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
       {children}
