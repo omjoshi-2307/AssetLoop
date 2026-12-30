@@ -286,7 +286,7 @@ export function LandingPage() {
                     <p className="text-sm font-semibold">Surplus resources</p>
                     <p className="mt-1 text-xs text-white/55">Equipment, tools and infrastructure</p>
                   </div>
-                  <span className="text-xs text-white/45">01</span>
+                  <span className="text-xs text-white/75">01</span>
                 </div>
                 <div className="flex justify-center"><ArrowDownRight className="size-5 text-white/55" aria-hidden="true" /></div>
                 <div className="grid grid-cols-3 gap-2">
