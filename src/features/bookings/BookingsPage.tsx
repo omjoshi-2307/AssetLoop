@@ -145,7 +145,7 @@ export function BookingsPage() {
         </div>
         <form onSubmit={loadBookings} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
           <label className="sr-only" htmlFor="booking-owner-key">Owner access key</label>
-          <input id="booking-owner-key" className={inputClass} type="password" autoComplete="off" spellCheck={false} value={ownerKey} onChange={(event) => { setOwnerKey(event.target.value); setBookings([]); setLoaded(false); setNotice('') }} placeholder="Paste owner access key" />
+          <input id="booking-owner-key" className={inputClass} type="password" autoComplete="off" spellCheck={false} disabled={loading || !!busyId} value={ownerKey} onChange={(event) => { setOwnerKey(event.target.value); setBookings([]); setLoaded(false); setNotice('') }} placeholder="Paste owner access key" />
           <button className={primaryButton} disabled={loading || !ownerKey.trim()}>{loading ? 'Loading bookings…' : 'Load bookings'} <ArrowRight className="size-3.5" aria-hidden="true" /></button>
         </form>
         <div className="flex items-start gap-2 rounded-lg border border-border bg-secondary/35 p-3 text-[11px] leading-5 text-muted-foreground">
