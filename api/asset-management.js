@@ -90,6 +90,7 @@ export default async function handler(req, res) {
       const nextKey = createOwnerAccessKey()
       const { error } = await db.rpc('rotate_owner_asset_key', {
         p_asset_id: owner.id,
+        p_expected_token_hash: owner.owner_access_token_hash,
         p_new_token_hash: nextKey.hash,
       })
       if (error) {
@@ -124,6 +125,7 @@ export default async function handler(req, res) {
 
     const { data, error } = await db.rpc('update_owner_asset_listing', {
       p_asset_id: owner.id,
+      p_expected_token_hash: owner.owner_access_token_hash,
       p_title: title,
       p_description: description,
       p_category: category,
