@@ -123,7 +123,7 @@ function normalizeRequirement(value: unknown): Requirement | null {
       !isText(value.location) || !(value.budget === null || (typeof value.budget === 'number' && Number.isFinite(value.budget) && value.budget >= 0)) ||
       !isCurrency(value.currency) || !isDate(value.startDate) || !isDate(value.endDate) ||
       value.endDate < value.startDate || !isText(value.notes) ||
-      !isText(value.requesterName) || !isText(value.requesterEmail) || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value.requesterEmail) || !isText(value.createdAt)) return null
+      !isText(value.requesterName) || !isText(value.requesterEmail) || (!value.requesterEmail.includes('@') || !value.requesterEmail.split('@')[1]?.includes('.')) || !isText(value.createdAt)) return null
 
   if (Array.isArray(value.items) && (value.items.length < 1 || value.items.length > 20)) return null
   const items = Array.isArray(value.items)
