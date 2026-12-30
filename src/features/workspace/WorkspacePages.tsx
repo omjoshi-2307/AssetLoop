@@ -1,7 +1,7 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import {
   Activity, ArrowRight, CalendarDays, Check, Clock3,
-  Plus, Search, Sparkles, Trash2,
+  Plus, Sparkles, Trash2,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
@@ -22,33 +22,6 @@ function formatMoney(value: number, currency: string) {
 }
 function today() {
   return new Date().toISOString().slice(0, 10)
-}
-
-export function MarketplacePage() {
-  const state = useWorkspaceState()
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState('')
-  const [path, setPath] = useState('')
-  const [location, setLocation] = useState('')
-  const results = useMemo(() => state.assets.filter((asset) =>
-    asset.availableQuantity > 0 && asset.availableTo >= today() &&
-    (!query || `${asset.title} ${asset.description}`.toLowerCase().includes(query.toLowerCase())) &&
-    (!category || asset.category === category) &&
-    (!path || asset.path === path) &&
-    (!location || asset.location.toLowerCase().includes(location.toLowerCase())),
-  ), [state.assets, query, category, path, location])
-  return <div className="space-y-8"><PageHeading eyebrow="AssetLoop / Operations" title="Marketplace" description="Discover available equipment and infrastructure. Filter by resource type, utilization path and location to find practical supply." action={<Link to="/app/smartmatch" className={buttonClass}><Sparkles className="size-4" /> Find a match</Link>} />
-    <div className="grid gap-3 border border-[#2b2b2b]/20 p-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Field label="Search"><span className="relative"><Search className="absolute left-3 top-3 size-3.5" /><input className={fieldClass + ' pl-9'} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name or description" /></span></Field>
-      <Field label="Category"><select className={fieldClass} value={category} onChange={(e) => setCategory(e.target.value)}><option value="">All categories</option>{ASSET_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select></Field>
-      <Field label="Utilization"><select className={fieldClass} value={path} onChange={(e) => setPath(e.target.value)}><option value="">All paths</option><option>RENT</option><option>SELL</option><option>REUSE</option></select></Field>
-      <Field label="Location"><input className={fieldClass} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="City or region" /></Field>
-    </div>
-    <div className="flex items-center justify-between"><h2 className="text-base font-semibold text-[#0d0d0d]">Available resources</h2><span className="text-xs text-[#2b2b2b]">{results.length} result{results.length === 1 ? '' : 's'}</span></div>
-    {results.length === 0 ? <Empty title="No matching listings" detail="Try changing your search or filters, or publish an asset listing to the shared marketplace." /> :
-      <div className="grid gap-4 md:grid-cols-2">{results.map((asset) => <article key={asset.id} className="flex flex-col border border-[#2b2b2b]/20 p-5"><div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#2b2b2b]">{asset.category}</p><h3 className="mt-2 text-lg font-semibold text-[#0d0d0d]">{asset.title}</h3></div><Status>{asset.path}</Status></div><p className="mt-3 text-xs leading-6 text-[#2b2b2b]">{asset.description}</p><div className="mt-4 grid grid-cols-2 gap-3 border-y border-[#2b2b2b]/15 py-3 text-xs"><p><span className="block text-[10px] uppercase text-[#2b2b2b]">Quantity</span><strong className="mt-1 block">{asset.availableQuantity} / {asset.quantity} available</strong></p><p><span className="block text-[10px] uppercase text-[#2b2b2b]">Condition</span><strong className="mt-1 block">{asset.condition}</strong></p><p><span className="block text-[10px] uppercase text-[#2b2b2b]">Location</span><strong className="mt-1 block">{asset.location}</strong></p><p><span className="block text-[10px] uppercase text-[#2b2b2b]">Price / unit</span><strong className="mt-1 block">{formatMoney(asset.price, asset.currency)}</strong></p></div><p className="mt-3 text-[10px] text-[#2b2b2b]">Available {asset.availableFrom} through {asset.availableTo}</p><div className="mt-4 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-[#2b2b2b]">Owner contact details are private</span><Link className={quietButtonClass} to="/app/smartmatch">Create requirement <ArrowRight className="size-3" /></Link></div></article>)}</div>}
-    <p className="text-[10px] leading-5 text-[#2b2b2b]">Marketplace inventory is loaded from the shared database.</p>
-  </div>
 }
 
 export function SmartMatchPage() {
