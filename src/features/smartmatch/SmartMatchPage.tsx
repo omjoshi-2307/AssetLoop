@@ -150,7 +150,7 @@ export function SmartMatchPage() {
 
   function maxRequestableQuantity(match: (typeof matches)[number]['matches'][number], item: RequirementItem) {
     const remaining = Math.max(0, item.quantity - requestedForItem(item.id))
-    const budgetCap = item.budget === null || match.asset.price <= 0
+    const budgetCap = item.budget === null || match.asset.price <= 0 || match.asset.currency !== item.currency
       ? remaining
       : Math.floor(item.budget / match.asset.price)
     return Math.max(0, Math.min(match.availableQuantity, remaining, budgetCap))
@@ -234,7 +234,7 @@ export function SmartMatchPage() {
 
     {requesterAccessKey ? <section className="space-y-3 surface-panel p-5"><h2 className="text-sm font-semibold text-foreground">Your requester history access key</h2><p className="text-xs leading-5 text-muted-foreground">Save this key somewhere private. It is shown only once and lets you retrieve this requirement and its supplier responses from another device. Anyone with the key can view this request history.</p><code className="block break-all rounded-lg bg-secondary p-3 text-xs text-foreground">{requesterAccessKey}</code><div className="flex flex-wrap gap-2"><button type="button" className={buttonClass} onClick={() => navigator.clipboard.writeText(requesterAccessKey)}>Copy requester key</button><button type="button" className={quietButtonClass} onClick={() => setRequesterAccessKey('')}>I saved it</button></div></section> : null}
 
-    {notice ? <p role="status" className="border border-[#2b2b2b]/20 p-3 text-xs text-foreground">{notice}</p> : null}
+    {notice ? <p role="status" className="rounded-lg border border-border bg-card p-3 text-xs text-foreground">{notice}</p> : null}
     {requirement ? <section className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Matching results</p><h2 className="mt-1 text-xl font-semibold text-foreground">Supply matched to each required item</h2><p className="mt-1 text-xs text-muted-foreground">Each item is evaluated separately. A listing match is not a booking or a guarantee of fulfilment.</p></div><button className={quietButtonClass} onClick={() => { setRequirement(null); setMatches([]); setNotice('') }}>New requirement</button></div>
       {matches.map((group) => <section key={group.item.id} className="space-y-3">
