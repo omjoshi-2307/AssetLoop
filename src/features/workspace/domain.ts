@@ -11,6 +11,7 @@ export const ASSET_CATEGORIES = [
 export const UTILIZATION_PATHS = ['RENT', 'SELL', 'REUSE'] as const
 export type UtilizationPath = (typeof UTILIZATION_PATHS)[number]
 export type AssetCategory = (typeof ASSET_CATEGORIES)[number]
+export type AssetPriceUnit = 'per_day' | 'per_week' | 'per_30_days' | 'per_booking' | 'per_unit'
 export type AssetCondition = 'New' | 'Good' | 'Fair' | 'Needs repair'
 export type RequestStatus = 'Pending' | 'Approved' | 'Declined' | 'Cancelled'
 export type BookingStatus = 'Upcoming' | 'Active' | 'Completed' | 'Cancelled'
@@ -27,6 +28,7 @@ export interface AssetListing {
   location: string
   price: number
   currency: string
+  priceUnit: AssetPriceUnit
   availableFrom: string
   availableTo: string
   contactName: string
@@ -120,6 +122,8 @@ export function validateAsset(input: Omit<AssetListing, 'id' | 'availableQuantit
   if (!/^\S+@\S+\.\S+$/.test(input.contactEmail.trim())) errors.contactEmail = 'Enter a valid contact email.'
   if (!input.availableFrom || !input.availableTo || input.availableFrom > input.availableTo) errors.availableTo = 'The availability end date must be on or after the start date.'
   if (input.path === 'RENT' && input.price <= 0) errors.price = 'Enter a rental rate greater than zero.'
+  if (input.path === 'RENT' && !['per_day', 'per_week', 'per_30_days', 'per_booking'].includes(input.priceUnit)) errors.priceUnit = 'Choose a valid rental billing period.'
+  if (input.path !== 'RENT' && input.priceUnit !== 'per_unit') errors.priceUnit = 'Sales and reuse prices must be defined per unit.'
   return { valid: Object.keys(errors).length === 0, errors }
 }
 
@@ -155,12 +159,44 @@ export function getAvailableQuantity(
   return Math.max(0, asset.quantity - reserved)
 }
 
+export type MatchEligibility = 'eligible' | 'partial' | 'ineligible'
+
 export interface MatchResult {
   asset: AssetListing
   availableQuantity: number
+  maxAffordableQuantity: number
+  estimatedTotal: number
+  eligibility: MatchEligibility
   score: number
   reasons: string[]
   warnings: string[]
+}
+
+export function rentalPeriodCount(priceUnit: AssetPriceUnit, startDate: string, endDate: string): number {
+  if (priceUnit === 'per_booking' || priceUnit === 'per_unit') return 1
+  const start = Date.parse(`${startDate}T00:00:00Z`)
+  const end = Date.parse(`${endDate}T00:00:00Z`)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return 0
+  const days = Math.floor((end - start) / 86_400_000) + 1
+  if (priceUnit === 'per_day') return days
+  if (priceUnit === 'per_week') return Math.ceil(days / 7)
+  return Math.ceil(days / 30)
+}
+
+export function estimateAssetCost(asset: AssetListing, quantity: number, startDate: string, endDate: string): number {
+  const unit = asset.priceUnit ?? (asset.path === 'RENT' ? 'per_booking' : 'per_unit')
+  return asset.price * quantity * rentalPeriodCount(unit, startDate, endDate)
+}
+
+export function priceUnitLabel(priceUnit: AssetPriceUnit): string {
+  const labels: Record<AssetPriceUnit, string> = {
+    per_day: 'per unit / day',
+    per_week: 'per unit / week',
+    per_30_days: 'per unit / 30 days',
+    per_booking: 'per unit / booking',
+    per_unit: 'per unit',
+  }
+  return labels[priceUnit]
 }
 
 export function matchRequirement(
@@ -173,30 +209,83 @@ export function matchRequirement(
       const availableQuantity = getAvailableQuantity(asset, state.bookings, requirement.startDate, requirement.endDate)
       const reasons: string[] = []
       const warnings: string[] = []
-      let score = 0
-
-      score += 30
-      reasons.push('Category matches')
-      if (asset.location.trim().toLowerCase() === requirement.location.trim().toLowerCase()) { score += 20; reasons.push('Same location') }
-      else warnings.push('Location differs')
-      if (availableQuantity >= requirement.quantity) { score += 25; reasons.push('Quantity available') }
-      else warnings.push(`Only ${availableQuantity} of ${requirement.quantity} requested units available`)
-      if (asset.availableFrom <= requirement.startDate && asset.availableTo >= requirement.endDate) { score += 15; reasons.push('Dates covered') }
-      else warnings.push('Listing dates do not fully cover the requirement')
-      if (asset.currency !== requirement.currency) warnings.push('Currency differs')
-      else if (requirement.budget !== null && asset.price * requirement.quantity > requirement.budget) warnings.push('Total cost exceeds the budget')
-      else { score += 5; reasons.push(requirement.budget === null ? 'Currency matches' : 'Within budget') }
-      const conditionRank: Record<AssetCondition, number> = { New: 4, Good: 3, Fair: 2, 'Needs repair': 1 }
+      let score = 30
+      const dateCovered = asset.availableFrom <= requirement.startDate && asset.availableTo >= requirement.endDate
+      const currencyMatches = asset.currency.trim() === requirement.currency.trim()
       const minimumCondition = requirement.condition ?? 'Any'
-      if (minimumCondition === 'Any' || conditionRank[asset.condition] >= conditionRank[minimumCondition]) { score += 5; reasons.push('Condition is suitable') }
-      else warnings.push('Condition is below the requested minimum')
+      const conditionRank: Record<AssetCondition, number> = { New: 4, Good: 3, Fair: 2, 'Needs repair': 1 }
+      const conditionMatches = minimumCondition === 'Any' || conditionRank[asset.condition] >= conditionRank[minimumCondition]
+      const estimatedTotal = estimateAssetCost(asset, requirement.quantity, requirement.startDate, requirement.endDate)
+      const unitPeriodCost = estimateAssetCost(asset, 1, requirement.startDate, requirement.endDate)
+      const maxAffordableQuantity = requirement.budget === null
+        ? requirement.quantity
+        : unitPeriodCost <= 0 || !currencyMatches
+          ? (requirement.budget === 0 && unitPeriodCost === 0 ? requirement.quantity : 0)
+          : Math.max(0, Math.floor(requirement.budget / unitPeriodCost))
+      const budgetMatches = requirement.budget === null || (currencyMatches && estimatedTotal <= requirement.budget)
 
-      return { asset, availableQuantity, score, reasons, warnings }
+      reasons.push('Category and utilization path match')
+      if (asset.location.trim().toLowerCase() === requirement.location.trim().toLowerCase()) {
+        score += 20
+        reasons.push('Same location')
+      } else {
+        warnings.push('Location differs from the requested area')
+      }
+      if (dateCovered) {
+        score += 15
+        reasons.push('Listing covers the full requested date range')
+      } else {
+        warnings.push('Listing dates do not cover the full requested period')
+      }
+      if (availableQuantity >= requirement.quantity) {
+        score += 20
+        reasons.push('Full requested quantity is available for these dates')
+      } else if (availableQuantity > 0) {
+        score += 10
+        warnings.push(`Partial supply: ${availableQuantity} of ${requirement.quantity} units currently available`)
+      } else {
+        warnings.push('No units are available for the selected dates')
+      }
+      if (currencyMatches) {
+        score += 5
+        reasons.push('Currency matches')
+      } else {
+        warnings.push('Currency differs; budget comparison is not valid')
+      }
+      if (budgetMatches) {
+        score += 5
+        reasons.push(requirement.budget === null ? 'No budget cap specified' : 'Estimated total is within budget')
+      } else {
+        warnings.push(`Estimated total ${estimatedTotal.toFixed(2)} ${asset.currency} exceeds the budget or uses a different currency`)
+      }
+      if (conditionMatches) {
+        score += 5
+        reasons.push('Condition meets the requested minimum')
+      } else {
+        warnings.push('Condition is below the requested minimum')
+      }
+
+      const otherConstraintsPass = dateCovered && currencyMatches && conditionMatches && budgetMatches
+      const eligibility: MatchEligibility = otherConstraintsPass && availableQuantity >= requirement.quantity
+        ? 'eligible'
+        : otherConstraintsPass && availableQuantity > 0
+          ? 'partial'
+          : 'ineligible'
+
+      return {
+        asset,
+        availableQuantity,
+        maxAffordableQuantity,
+        estimatedTotal,
+        eligibility,
+        score,
+        reasons,
+        warnings,
+      }
     })
-    .filter((result) => result.availableQuantity > 0)
-    .sort((a, b) => b.score - a.score || a.asset.title.localeCompare(b.asset.title))
-}
-
-export function createId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `assetloop-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+    .sort((a, b) => {
+      const priority = { eligible: 0, partial: 1, ineligible: 2 }
+      return priority[a.eligibility] - priority[b.eligibility] ||
+        b.score - a.score || a.asset.title.localeCompare(b.asset.title)
+    })
 }
