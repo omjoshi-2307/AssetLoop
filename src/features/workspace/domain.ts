@@ -24,6 +24,7 @@ export interface AssetListing {
   path: UtilizationPath
   quantity: number
   availableQuantity: number
+  availableNowQuantity?: number
   condition: AssetCondition
   location: string
   price: number
