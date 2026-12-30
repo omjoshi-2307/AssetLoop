@@ -64,9 +64,26 @@ function Metric({
 
 export function AnalyticsPage() {
   const state = useWorkspaceState()
-  const totalUnits = state.assets.reduce((sum, asset) => sum + asset.quantity, 0)
-  const availableUnits = state.assets.reduce((sum, asset) => sum + Math.min(asset.quantity, Math.max(0, asset.availableQuantity)), 0)
-  const availabilityRate = totalUnits > 0 ? Math.round((availableUnits / totalUnits) * 100) : 0
+  const today = (() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  })()
+  const sharedAssets = state.assets.filter((asset) => asset.storageScope === 'shared')
+  const localDrafts = state.assets.filter((asset) => asset.storageScope !== 'shared')
+  const currentAvailableUnits = state.assets.reduce((sum, asset) => {
+    const inWindow = asset.availableFrom <= today && asset.availableTo >= today
+    const availableToday = asset.storageScope === 'shared'
+      ? (asset.availableNowQuantity ?? asset.availableQuantity)
+      : asset.availableQuantity
+    return sum + (inWindow ? Math.min(asset.quantity, Math.max(0, availableToday)) : 0)
+  }, 0)
+  const upcomingListings = state.assets.filter((asset) => asset.availableFrom > today && asset.availableTo >= today).length
+  const fullyAllocatedToday = state.assets.filter((asset) =>
+    asset.availableFrom <= today && asset.availableTo >= today &&
+    (asset.storageScope === 'shared' ? (asset.availableNowQuantity ?? asset.availableQuantity) : asset.availableQuantity) <= 0
+  ).length
+  const sharedUnits = sharedAssets.reduce((sum, asset) => sum + asset.quantity, 0)
+  const localUnits = localDrafts.reduce((sum, asset) => sum + asset.quantity, 0)
   const pathCounts = PATHS.map((path) => ({
     path,
     count: state.assets.filter((asset) => asset.path === path).length,
@@ -89,10 +106,10 @@ export function AnalyticsPage() {
       />
 
       <section aria-label="Inventory overview" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Asset listings" value={formatNumber(state.assets.length)} detail="Listings currently loaded" icon={Boxes} />
-        <Metric label="Units listed" value={formatNumber(totalUnits)} detail="Across all loaded listings" icon={Layers3} />
-        <Metric label="Units available" value={formatNumber(availableUnits)} detail="As reported by listing records" icon={PackageCheck} />
-        <Metric label="Availability" value={`${availabilityRate}%`} detail="Available units divided by listed units" icon={BarChart3} />
+        <Metric label="Shared listings" value={formatNumber(sharedAssets.length)} detail={`${formatNumber(sharedUnits)} published units`} icon={Boxes} />
+        <Metric label="Local drafts" value={formatNumber(localDrafts.length)} detail={`${formatNumber(localUnits)} browser-only units`} icon={Layers3} />
+        <Metric label="Available today" value={formatNumber(currentAvailableUnits)} detail="Current-day quantity, not a future projection" icon={PackageCheck} />
+        <Metric label="Upcoming listings" value={formatNumber(upcomingListings)} detail={`${fullyAllocatedToday} fully allocated today`} icon={CalendarClock} />
       </section>
 
       <section className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
@@ -101,7 +118,7 @@ export function AnalyticsPage() {
             <div>
               <p className="editorial-eyebrow">Supply composition</p>
               <h2 className="mt-2 text-lg font-semibold tracking-tight text-foreground">Utilization paths</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Listing count by RENT, SELL, and REUSE.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Listing count by RENT, SELL, and REUSE across shared inventory and local drafts.</p>
             </div>
             <Status>{formatNumber(state.assets.length)} listings</Status>
           </div>
@@ -132,6 +149,32 @@ export function AnalyticsPage() {
             </div>
           )}
         </div>
+      </section>
+
+      <section className="surface-panel space-y-4 p-5 sm:p-6">
+        <div className="border-b border-border pb-4">
+          <p className="editorial-eyebrow">Availability snapshot</p>
+          <h2 className="mt-2 text-lg font-semibold tracking-tight text-foreground">Current versus future supply</h2>
+          <p className="mt-1 text-xs text-muted-foreground">Current-day quantities are calculated separately from future date-range checks.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-lg border border-border p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Available today</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{formatNumber(currentAvailableUnits)}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Across loaded records</p>
+          </div>
+          <div className="rounded-lg border border-border p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Scheduled to start</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{formatNumber(upcomingListings)}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Listing windows begin after today</p>
+          </div>
+          <div className="rounded-lg border border-border p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Fully allocated today</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{formatNumber(fullyAllocatedToday)}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">No current-day units available</p>
+          </div>
+        </div>
+        <p className="text-[11px] leading-5 text-muted-foreground">Future availability is not inferred from today’s quantity. Use Marketplace date-range search to retrieve server-calculated availability for a specific future period.</p>
       </section>
 
       <section className="surface-panel p-5 sm:p-6">
@@ -177,7 +220,7 @@ export function AnalyticsPage() {
       </section>
 
       <p className="text-[10px] leading-5 text-muted-foreground">
-        Data scope: asset listings include the records currently loaded from the shared marketplace and any local drafts. Requests and bookings shown here are records cached in this browser. This page does not calculate revenue, savings, environmental impact, or historical trends.
+        Data scope: shared inventory and browser-local drafts are reported separately above. Request and booking summaries are browser-cached workflow records, not organization-wide totals. Historical trends, revenue, savings and environmental impact are not calculated because reliable event history is not yet available.
       </p>
     </div>
   )
