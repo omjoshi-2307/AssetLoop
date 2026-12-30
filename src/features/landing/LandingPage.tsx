@@ -121,6 +121,7 @@ function ListingCard({ asset, index }: { asset: AssetListing; index: number }) {
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-muted-foreground">Listed price</p>
           <p className="mt-1 text-sm font-semibold text-foreground">{formatPrice(asset)}</p>
+          <p className="mt-1 text-[10px] text-muted-foreground">{asset.priceUnit === 'per_day' ? 'per unit / day' : asset.priceUnit === 'per_week' ? 'per unit / week' : asset.priceUnit === 'per_30_days' ? 'per unit / 30 days' : asset.priceUnit === 'per_booking' ? 'per unit / booking' : 'per unit'}</p>
         </div>
         <p className="text-right text-xs text-muted-foreground">
           <span className="block font-semibold text-foreground">{asset.availableQuantity}</span>
